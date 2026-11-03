@@ -35,7 +35,9 @@ class ProfileController extends Controller
                     ->pluck('roles.name')->implode(', ');
             });
 
-        $tab = in_array($request->query('tab'), ['profile', 'security', 'houses'], true)
+        $membership = CurrentTenant::check() ? \App\Models\TenantMembership::where('user_id', $user->id)->first() : null;
+
+        $tab = in_array($request->query('tab'), ['profile', 'security', 'houses', 'notifications'], true)
             ? $request->query('tab')
             : ($user->must_change_password ? 'security' : 'profile');
 
@@ -44,6 +46,9 @@ class ProfileController extends Controller
             'user'        => $user,
             'memberships' => $memberships,
             'tab'         => $tab,
+            'notify'      => $membership ? \App\Support\NotificationPrefs::present($membership->notification_prefs) : null,
+            'phones'      => \App\Models\DeviceToken::where('user_id', $user->id)->latest('last_seen_at')->get(),
+            'pushReady'   => app(\App\Services\Push\FcmSender::class)->enabled(),
         ]);
     }
 
@@ -148,5 +153,23 @@ class ProfileController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('dashboard')->with('success', 'Now working in ' . $membership->tenant->name . '.');
+    }
+
+    /** Profile › Notifications: which alerts reach my phone in this house, and quiet hours. */
+    public function updateNotifications(Request $request): RedirectResponse
+    {
+        $v = $request->validate(\App\Support\NotificationPrefs::rules());
+        $m = \App\Models\TenantMembership::where('user_id', $request->user()->id)->firstOrFail();
+        $m->update(['notification_prefs' => \App\Support\NotificationPrefs::fromInput($v)]);
+
+        return redirect()->route('profile.settings', ['tab' => 'notifications'])->with('success', 'Notification settings saved.');
+    }
+
+    /** Stop pushing to one of my phones (e.g. a lost or old phone). */
+    public function removePhone(Request $request, int $device): RedirectResponse
+    {
+        \App\Models\DeviceToken::where('user_id', $request->user()->id)->whereKey($device)->delete();
+
+        return redirect()->route('profile.settings', ['tab' => 'notifications'])->with('success', 'That phone will no longer get notifications.');
     }
 }

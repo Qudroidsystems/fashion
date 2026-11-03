@@ -46,7 +46,7 @@ return [
         'export'            => ['customers.export'],
         'website'           => ['website.edit', 'website.update', 'site-enquiries.*'],
         'custom_domain'     => ['website.domain-check'],
-        'online_store'      => ['store.*'],
+        'online_store'      => ['store.*', 'api.v1.store.*'],
     ],
     'block_reads' => ['export'],
 ];

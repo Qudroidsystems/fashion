@@ -110,6 +110,11 @@ class ShopOrder extends Model
         return $this->belongsTo(User::class, 'handled_by');
     }
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function intents(): HasMany
     {
         return $this->hasMany(PaymentIntent::class)->latest('id');

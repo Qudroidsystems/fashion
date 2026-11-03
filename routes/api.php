@@ -42,6 +42,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/me', [AuthController::class, 'me'])->name('auth.me');
             Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
             Route::post('/auth/password', [AuthController::class, 'password'])->name('auth.password');
+            Route::post('/devices', [\App\Http\Controllers\Api\V1\DeviceController::class, 'store'])->middleware('throttle:30,1')->name('devices.store');
+            Route::post('/devices/remove', [\App\Http\Controllers\Api\V1\DeviceController::class, 'destroy'])->name('devices.destroy');
+            Route::post('/devices/test', [\App\Http\Controllers\Api\V1\DeviceController::class, 'test'])->middleware('throttle:6,1')->name('devices.test');
             Route::get('/tenants', [TenantController::class, 'index'])->name('tenants.index');
             Route::get('/auth/onboarding', [AuthController::class, 'onboardingOptions'])->name('auth.onboarding.show');
             Route::post('/auth/onboarding', [AuthController::class, 'onboarding'])->middleware('throttle:5,1')->name('auth.onboarding');
@@ -51,6 +54,30 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::middleware(['api.tenant', 'plan'])->group(function () {
             Route::get('/tenants/current', [TenantController::class, 'current'])->name('tenants.current');
 
+            // Online store (shop orders, WhatsApp orders, shop pictures & prices)
+            Route::prefix('store')->name('store.')->controller(\App\Http\Controllers\Api\V1\StoreController::class)->group(function () {
+                Route::get('/summary', 'summary')->name('summary');
+                Route::get('/meta', 'meta')->name('meta');
+                Route::get('/variants', 'variants')->name('variants');
+                Route::get('/orders', 'orders')->name('orders.index');
+                Route::post('/orders', 'store')->middleware('idempotent')->name('orders.store');
+                Route::get('/orders/{shopOrder}', 'show')->name('orders.show');
+                Route::post('/orders/{shopOrder}/accept', 'accept')->middleware('idempotent')->name('orders.accept');
+                Route::post('/orders/{shopOrder}/revise', 'revise')->name('orders.revise');
+                Route::post('/orders/{shopOrder}/payments', 'payment')->middleware('idempotent')->name('orders.payments');
+                Route::post('/orders/{shopOrder}/reject-proof', 'rejectProof')->name('orders.reject-proof');
+                Route::post('/orders/{shopOrder}/advance', 'advance')->middleware('idempotent')->name('orders.advance');
+                Route::post('/orders/{shopOrder}/cancel', 'cancel')->name('orders.cancel');
+                Route::post('/orders/{shopOrder}/notes', 'note')->middleware('idempotent')->name('orders.notes');
+                Route::get('/products', 'products')->name('products.index');
+                Route::get('/products/{product}', 'product')->name('products.show');
+                Route::patch('/products/{product}', 'updateProduct')->name('products.update');
+                Route::post('/products/{product}/images', 'addImages')->name('products.images.store');
+                Route::post('/products/{product}/images/sort', 'sortImages')->name('products.images.sort');
+                Route::post('/products/{product}/images/{image}/cover', 'coverImage')->whereNumber('image')->name('products.images.cover');
+                Route::delete('/products/{product}/images/{image}', 'deleteImage')->whereNumber('image')->name('products.images.destroy');
+            });
+
             // Staff app home, people, fittings calendar and notifications
             Route::get('/dashboard', [StaffAppController::class, 'dashboard'])->name('dashboard');
             Route::get('/staff', [StaffAppController::class, 'staff'])->name('staff.index');
@@ -58,6 +85,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('/notifications', [StaffAppController::class, 'notifications'])->name('notifications.index');
             Route::post('/notifications/read-all', [StaffAppController::class, 'readAllNotifications'])->name('notifications.read-all');
             Route::post('/notifications/{id}/read', [StaffAppController::class, 'readNotification'])->name('notifications.read');
+            Route::get('/notification-settings', [\App\Http\Controllers\Api\V1\DeviceController::class, 'settings'])->name('notification-settings.show');
+            Route::patch('/notification-settings', [\App\Http\Controllers\Api\V1\DeviceController::class, 'updateSettings'])->name('notification-settings.update');
 
             // Customers (SRS §8.2)
             Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');

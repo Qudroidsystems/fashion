@@ -38,6 +38,8 @@ $siteRoutes = function (string $prefix) {
     Route::get('/shop', [$shop, 'index'])->name($prefix . 'shop');
     Route::get('/product/{slug}', [$shop, 'show'])->where('slug', '[A-Za-z0-9\-]+')->name($prefix . 'product');
     Route::post('/product/{slug}/review', [$shop, 'review'])->where('slug', '[A-Za-z0-9\-]+')->middleware('throttle:5,10')->name($prefix . 'review');
+    Route::post('/product/{slug}/notify-me', [$shop, 'notifyMe'])->where('slug', '[A-Za-z0-9\-]+')->middleware('throttle:10,10')->name($prefix . 'notify-me');
+    Route::get('/stock-alerts/{token}/stop', [$shop, 'stopAlerts'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:20,1')->name($prefix . 'stock-alerts.stop');
     Route::get('/wishlist', [$shop, 'wishlist'])->name($prefix . 'wishlist');
     Route::post('/wishlist', [$shop, 'toggleWishlist'])->middleware('throttle:60,1')->name($prefix . 'wishlist.toggle');
     Route::get('/pages/{page}', [$shop, 'policy'])->name($prefix . 'policy');
@@ -168,6 +170,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/update-avatar', 'updateAvatar')->name('update-avatar');
         Route::post('/update-email', 'updateEmail')->middleware('throttle:10,1')->name('update-email');
         Route::post('/update-password', 'updatePassword')->middleware('throttle:10,1')->name('update-password');
+        Route::post('/notifications', 'updateNotifications')->name('notifications');
+        Route::post('/phones/{device}/remove', 'removePhone')->whereNumber('device')->name('phones.remove');
     });
     Route::post('/switch-tenant', [ProfileController::class, 'switchTenant'])->name('tenant.switch');
 

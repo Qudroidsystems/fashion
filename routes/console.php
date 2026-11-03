@@ -264,6 +264,19 @@ Artisan::command('fhmp:store-expire', function () {
 
 \Illuminate\Support\Facades\Schedule::command('fhmp:store-expire')->everyFifteenMinutes()->withoutOverlapping();
 
+/* Online shop: e-mail shoppers whose sold-out size is back (each request is e-mailed once). */
+Artisan::command('fhmp:stock-alerts', function () {
+    $n = 0;
+    \App\Models\Tenant::whereIn('status', config('tenancy.usable_statuses'))->each(function ($tenant) use (&$n) {
+        \App\Support\Tenancy\CurrentTenant::run($tenant, function ($tenant) use (&$n) {
+            $n += app(\App\Services\Store\StockAlerts::class)->sendDue($tenant);
+        });
+    });
+    $this->info("{$n} back-in-stock e-mail(s) sent.");
+})->purpose('Tell shoppers when a sold-out size is back');
+
+\Illuminate\Support\Facades\Schedule::command('fhmp:stock-alerts')->everyFifteenMinutes()->withoutOverlapping();
+
 /*
 | Reset someone's password from the server (e.g. the first admin forgot it).
 | The new password is typed at a hidden prompt — never passed on the command line,

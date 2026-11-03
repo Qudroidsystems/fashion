@@ -69,6 +69,13 @@
                                     <i class="ri-shield-keyhole-line me-1"></i> Security
                                 </a>
                             </li>
+                            @if($notify)
+                            <li class="nav-item">
+                                <a class="nav-link {{ $tab === 'notifications' ? 'active' : '' }}" data-bs-toggle="tab" href="#notificationsTab">
+                                    <i class="ri-notification-3-line me-1"></i> Notifications
+                                </a>
+                            </li>
+                            @endif
                             @if($memberships->count())
                             <li class="nav-item">
                                 <a class="nav-link {{ $tab === 'houses' ? 'active' : '' }}" data-bs-toggle="tab" href="#houses">
@@ -184,6 +191,76 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <!-- Notifications: what reaches my phone in this house -->
+                                @if($notify)
+                                <div class="tab-pane {{ $tab === 'notifications' ? 'active' : '' }}" id="notificationsTab" role="tabpanel">
+                                    <h5 class="mb-1">Notifications on your phone</h5>
+                                    <p class="text-muted mb-4">Choose what the staff app sends to your phone for <strong>{{ $currentTenant?->name }}</strong>. Everything still appears in the bell here and in the app.</p>
+                                    @unless($pushReady)
+                                        <div class="alert alert-info small"><i class="ri-information-line me-1"></i>Phone notifications aren’t switched on for this platform yet (see README › Push notifications). Your choices are kept for when they are.</div>
+                                    @endunless
+                                    <form method="POST" action="{{ route('profile.notifications') }}">
+                                        @csrf
+                                        <div class="list-group mb-4">
+                                            @foreach($notify['topics'] as $t)
+                                            <label class="list-group-item d-flex align-items-center gap-3">
+                                                <input type="hidden" name="push[{{ $t['key'] }}]" value="0">
+                                                <div class="form-check form-switch m-0">
+                                                    <input class="form-check-input" type="checkbox" role="switch" name="push[{{ $t['key'] }}]" value="1" @checked($t['push'])>
+                                                </div>
+                                                <div>
+                                                    <div class="fw-semibold">{{ $t['label'] }}</div>
+                                                    <div class="text-muted small">{{ $t['description'] }}</div>
+                                                </div>
+                                            </label>
+                                            @endforeach
+                                        </div>
+
+                                        <h6 class="mb-2">Quiet hours</h6>
+                                        <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
+                                            <input type="hidden" name="quiet[enabled]" value="0">
+                                            <div class="form-check form-switch m-0">
+                                                <input class="form-check-input" type="checkbox" role="switch" id="quietOn" name="quiet[enabled]" value="1" @checked($notify['quiet']['enabled'])>
+                                                <label class="form-check-label" for="quietOn">Don’t send to my phone between</label>
+                                            </div>
+                                            <input type="time" class="form-control" style="max-width:130px" name="quiet[from]" value="{{ $notify['quiet']['from'] }}">
+                                            <span>and</span>
+                                            <input type="time" class="form-control" style="max-width:130px" name="quiet[to]" value="{{ $notify['quiet']['to'] }}">
+                                        </div>
+                                        <p class="text-muted small mb-4">In the house’s time ({{ $currentTenant?->timezone ?? config('app.timezone') }}). Alerts during quiet hours wait in the bell.</p>
+                                        @error('quiet.from')<div class="text-danger small mb-2">Use a time like 22:00.</div>@enderror
+                                        @error('quiet.to')<div class="text-danger small mb-2">Use a time like 07:00.</div>@enderror
+                                        <button type="submit" class="btn btn-primary"><i class="ri-save-line me-1"></i> Save</button>
+                                    </form>
+
+                                    <h6 class="mt-5 mb-2">Your phones</h6>
+                                    @if($phones->isEmpty())
+                                        <p class="text-muted small">No phone yet. Sign in to the staff app and allow notifications.</p>
+                                    @else
+                                        <div class="table-responsive">
+                                            <table class="table align-middle table-sm">
+                                                <thead class="table-light"><tr><th>Phone</th><th>App version</th><th>Last seen</th><th></th></tr></thead>
+                                                <tbody>
+                                                @foreach($phones as $p)
+                                                    <tr>
+                                                        <td><i class="{{ $p->platform === 'ios' ? 'ri-apple-line' : 'ri-android-line' }} me-1"></i>{{ $p->device_name ?: ucfirst($p->platform ?? 'Phone') }}</td>
+                                                        <td>{{ $p->app_version ?: '—' }}</td>
+                                                        <td>{{ $p->last_seen_at?->diffForHumans() ?? '—' }}</td>
+                                                        <td class="text-end">
+                                                            <form method="POST" action="{{ route('profile.phones.remove', $p->id) }}">
+                                                                @csrf
+                                                                <button class="btn btn-sm btn-soft-danger">Remove</button>
+                                                            </form>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @endif
+                                </div>
+                                @endif
 
                                 <!-- Fashion houses -->
                                 @if($memberships->count())
