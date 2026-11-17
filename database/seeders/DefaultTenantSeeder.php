@@ -31,6 +31,7 @@ class DefaultTenantSeeder extends Seeder
         $owner->forceFill(['is_platform_admin' => config('tenancy.mode') !== 'single'])->save();
 
         $tenant = Tenant::where('slug', $slug)->first();
+        $created = ! $tenant;
 
         if (! $tenant) {
             $tenant = $provisioner->create([
@@ -42,6 +43,21 @@ class DefaultTenantSeeder extends Seeder
             $provisioner->syncDefaultRoles($tenant);
             app(\App\Services\Measurements\MeasurementStarterKit::class)->install($tenant);
             \App\Services\Catalogue\CatalogueStarter::install($tenant);
+        }
+
+        // The installation's own first house keeps everything, like houses that existed before
+        // billing: the top plan with no end date. Only on first creation, so a plan the platform
+        // super admin sets later is never undone by re-running the seeder.
+        if ($created && \Illuminate\Support\Facades\Schema::hasTable('subscriptions')) {
+            $top = \App\Models\Plan::orderByDesc('sort_order')->value('id');
+            if ($top) {
+                \Illuminate\Support\Facades\DB::table('subscriptions')->updateOrInsert(
+                    ['tenant_id' => $tenant->id],
+                    ['plan_id' => $top, 'interval' => 'monthly', 'status' => 'active', 'trial_ends_at' => null,
+                     'current_period_start' => now(), 'current_period_end' => null, 'updated_at' => now(), 'created_at' => now()]
+                );
+                app(\App\Services\Billing\Entitlements::class)->forget($tenant);
+            }
         }
 
         $this->command?->info("Fashion house: {$tenant->name} ({$tenant->slug})");

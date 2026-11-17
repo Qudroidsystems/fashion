@@ -3,6 +3,8 @@
     $clogs = \App\Models\OutgoingMessage::where('customer_id', $c->id)->with('creator:id,name')->latest('id')->limit(8)->get();
     $ctz = \App\Support\Tenancy\CurrentTenant::get()->timezone;
     $canMsgC = auth()->user()->can('Update customer') && $c->status !== 'merged';
+    // Message text often carries amounts and balances, so only people who may see money read it.
+    $seeTextC = auth()->user()->can('View payment');
 @endphp
 <x-cb.card title="Messages" icon="ri-chat-3-line" :count="$clogs->count()" class="mt-3">
     @forelse($clogs as $msg)
@@ -11,7 +13,11 @@
                 <span class="fw-semibold">{{ $msg->purpose === 'custom' ? 'Message' : (\App\Services\Messaging\CustomerUpdates::EVENTS[$msg->purpose][0] ?? ucfirst(str_replace('_', ' ', $msg->purpose))) }}</span>
                 <span class="text-muted text-nowrap">{{ $msg->created_at->timezone($ctz)->format('j M') }}</span>
             </div>
+            @if($seeTextC)
             <div class="text-muted text-truncate" title="{{ $msg->body }}">{{ \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', $msg->body), 90) }}</div>
+            @else
+            <div class="text-muted fst-italic">Message text hidden — it may include payment details.</div>
+            @endif
             <span class="status-pill {{ $msg->status === 'sent' ? 'st-success' : ($msg->status === 'failed' ? 'st-danger' : 'st-muted') }}" title="{{ $msg->result }}">{{ $msg->status === 'sent' ? 'Sent · ' . $msg->result : ($msg->status === 'failed' ? 'Not sent' : 'Sending…') }}</span>
         </div>
     @empty

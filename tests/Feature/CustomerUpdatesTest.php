@@ -171,3 +171,24 @@ it('shows the order’s messages in the staff app and sends one from there', fun
     $this->actingAs($this->owner, 'sanctum')->postJson("/api/v1/orders/{$order->public_id}/messages", ['text' => 'See you Saturday'])
         ->assertCreated()->assertJsonPath('data.status', 'sent')->assertJsonPath('data.by', $this->owner->name);
 });
+
+it('keeps message text, which carries amounts, away from staff who may not see money', function () {
+    $order = newOrder($this);
+    CurrentTenant::run($this->house, fn () => app(OrderService::class)->transition($order, 'confirmed'));
+    CurrentTenant::run($this->house, fn () => app(BillingService::class)->recordPayment([
+        'customer_id' => $this->customer->id, 'amount' => 40000, 'method' => 'transfer', 'order_id' => $order->id, 'branch_id' => $this->main->id,
+    ]));
+    $tailor = addStaff($this->house, 'Tailor');
+    $designer = addStaff($this->house, 'Designer');
+
+    $this->actingAs($this->owner)->get("/orders/{$order->public_id}")->assertOk()->assertSee('60,000');
+    $this->actingAs($tailor)->get("/orders/{$order->public_id}")->assertOk()->assertDontSee('60,000')->assertSee('Message text hidden');
+    $this->actingAs($tailor)->get("/customers/{$this->customer->public_id}")->assertOk()->assertDontSee('60,000')->assertSee('Message text hidden');
+    $this->actingAs($designer)->get("/orders/{$order->public_id}")->assertOk()->assertDontSee('60,000');
+
+    $api = $this->actingAs($designer, 'sanctum')->getJson("/api/v1/orders/{$order->public_id}")->assertOk();
+    expect($api->json('data.messages.0.body'))->toBeNull()->and($api->json('data.messages.0.body_hidden'))->toBeTrue()
+        ->and($api->json('data.message_drafts'))->toBeNull();
+    $own = $this->actingAs($this->owner, 'sanctum')->getJson("/api/v1/orders/{$order->public_id}")->assertOk();
+    expect(collect($own->json('data.messages'))->pluck('body')->implode(' '))->toContain('60,000')->and($own->json('data.message_drafts'))->not->toBeNull();
+});

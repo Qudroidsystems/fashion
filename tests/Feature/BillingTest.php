@@ -192,3 +192,17 @@ it('has no plans or limits in single-house mode', function () {
     expect(Customer::withoutTenantScope()->where('tenant_id', $this->house->id)->count())->toBe(25)
         ->and($e->has($this->house, 'pos'))->toBeTrue()->and($e->limit($this->house, 'customers'))->toBeNull();
 });
+
+it('puts the installation’s own first house on the top plan, and never undoes a plan set later', function () {
+    \App\Services\Tenancy\TenantProvisioner::syncPermissionCatalog();
+    $this->seed(\Database\Seeders\DefaultTenantSeeder::class);
+
+    $house = \App\Models\Tenant::where('slug', config('tenancy.default_tenant', 'default'))->first();
+    $top = \App\Models\Plan::orderByDesc('sort_order')->first();
+    $sub = \App\Models\Subscription::where('tenant_id', $house->id)->first();
+    expect($sub->plan_id)->toBe($top->id)->and($sub->status)->toBe('active')->and($sub->current_period_end)->toBeNull();
+
+    onPlan($house, 'basic');
+    $this->seed(\Database\Seeders\DefaultTenantSeeder::class);
+    expect(\App\Models\Subscription::where('tenant_id', $house->id)->first()->plan->code)->toBe('basic');
+});
