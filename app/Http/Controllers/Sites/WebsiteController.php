@@ -64,6 +64,13 @@ class WebsiteController extends Controller
             'featured.*'   => 'integer',
             'hero'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'remove_hero'  => 'nullable|boolean',
+            // The house video (collection page, home page, lookbook) and up to 12 lookbook pictures.
+            'video'        => 'nullable|file|mimetypes:video/mp4,video/webm,video/quicktime|max:51200',
+            'remove_video' => 'nullable|boolean',
+            'gallery'      => 'nullable|array|max:12',
+            'gallery.*'    => 'image|mimes:jpg,jpeg,png,webp|max:5120',
+            'remove_gallery'   => 'nullable|array',
+            'remove_gallery.*' => 'string',
         ]);
         // Single-house edition: the site lives at the root of this installation, so there is no address or domain to choose
         // (the house's slug is how the installation finds its house — it must not change).
@@ -80,6 +87,28 @@ class WebsiteController extends Controller
             }
             $site['hero_path'] = $request->file('hero')->storeAs('tenants/' . $tenant->public_id . '/site', 'hero-' . Str::random(6) . '.' . $request->file('hero')->extension(), 'public');
         }
+        $folder = 'tenants/' . $tenant->public_id . '/site';
+        if (($request->boolean('remove_video') || $request->hasFile('video')) && ! empty($site['video_path'])) {
+            Storage::disk('public')->delete($site['video_path']);
+            $site['video_path'] = null;
+        }
+        if ($request->hasFile('video')) {
+            $site['video_path'] = $request->file('video')->storeAs($folder, 'video-' . Str::random(6) . '.' . ($request->file('video')->extension() ?: 'mp4'), 'public');
+        }
+        $gallery = array_values(array_filter((array) ($site['gallery'] ?? [])));
+        $remove = array_intersect($gallery, (array) ($data['remove_gallery'] ?? []));
+        foreach ($remove as $path) {
+            Storage::disk('public')->delete($path);
+        }
+        $gallery = array_values(array_diff($gallery, $remove));
+        foreach ($request->file('gallery', []) as $file) {
+            if (count($gallery) >= 12) {
+                break;
+            }
+            $gallery[] = $file->storeAs($folder . '/gallery', Str::random(10) . '.' . $file->extension(), 'public');
+        }
+        $site['gallery'] = $gallery;
+
         foreach (['headline', 'tagline', 'about', 'hours', 'whatsapp', 'instagram', 'tiktok', 'facebook'] as $k) {
             $site[$k] = $data[$k] ?? null;
         }

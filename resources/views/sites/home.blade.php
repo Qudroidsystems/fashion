@@ -157,6 +157,9 @@
     @endif
 
     {{-- About / how it works --}}
+    @include('sites.partials.video-band', ['poster' => $hero])
+    @include('sites.partials.lookbook')
+
     <section class="flat-spacing bg-surface">
         <div class="container">
             <div class="row g-5">

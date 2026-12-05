@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="{{ $assets }}/css/store.css">
     <style>
         :root { --primary: {{ $accent }}; --rgba-primary: rgba({{ $rgb }}, .1); --accent: {{ $accent }}; }
+        @include('sites.partials.motion-css')
         @stack('css')
     </style>
 </head>
@@ -82,7 +83,7 @@
                             <ul class="box-nav-ul d-flex align-items-center justify-content-center">
                                 @foreach($nav as $path => $label)
                                     @if($path === '/shop' && count($menuCategories))
-                                        <li class="menu-item {{ $here === $path ? 'active' : '' }}">
+                                        <li class="menu-item position-relative {{ $here === $path ? 'active' : '' }}">
                                             <a href="{{ $base . $path }}" class="item-link" @if($here === $path) aria-current="page" @endif>{{ $label }}<i class="icon icon-arrow-down"></i></a>
                                             <div class="sub-menu submenu-default">
                                                 <ul class="menu-list">
@@ -339,6 +340,7 @@
     <script src="{{ $assets }}/js/main.js"></script>
     <script>window.STORE = { base: @json($base), open: @json($shopOpen), csrf: @json(csrf_token()) };</script>
     <script src="{{ $assets }}/js/store.js"></script>
+    @include('sites.partials.motion-js')
     @stack('scripts')
 </body>
 </html>

@@ -81,3 +81,47 @@ it('shows a polite page with a staff sign-in link when the website is switched o
     auth()->logout();
     $this->get('/')->assertNotFound()->assertSee('switched off')->assertSee(route('login'), false);
 });
+
+it('shows the collection with its video, filters, lookbook and style galleries', function () {
+    $site = $this->house->fresh()->setting('website');
+    expect($site['video_path'])->not->toBeEmpty()->and($site['gallery'])->toHaveCount(count(DefaultWebsite::GALLERY));
+
+    $this->get('/collection')->assertOk()
+        ->assertSee('The Collection')->assertSee('<video id="heroVideo"', false)
+        ->assertSee('data-filter="aud-female"', false)->assertSee('data-filter="aud-male"', false)
+        ->assertSee('Worn by our clients')->assertSee('data-lightbox="lookbook"', false)
+        ->assertSee('From first fitting to final stitch');
+    $this->get('/')->assertOk()->assertSee('Inside the studio')->assertSee('data-lightbox="lookbook"', false);
+
+    $coat = CurrentTenant::run($this->house, fn () => FashionStyle::where('name', 'Tailored wrap coat')->first());
+    $this->get('/collection/' . $coat->public_id)->assertOk()
+        ->assertSee('data-gallery', false)->assertSee('data-lightbox="style"', false)->assertSee('1 / 2')
+        ->assertSee('Ready in about 21 days')->assertSee('You may also like');
+});
+
+it('lets the owner upload and remove the website video and lookbook pictures', function () {
+    $site = fn () => $this->house->fresh()->setting('website');
+    $old = $site()['gallery'][0];
+
+    $this->actingAs($this->owner)->put('/website', [
+        'enabled' => 1, 'show_prices' => 1,
+        'video' => \Illuminate\Http\UploadedFile::fake()->create('studio.mp4', 2048, 'video/mp4'),
+        'gallery' => [\Illuminate\Http\UploadedFile::fake()->image('a.jpg', 800, 1000)],
+        'remove_gallery' => [$old],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $after = $site();
+    expect($after['gallery'])->toHaveCount(12)->not->toContain($old)
+        ->and($after['video_path'])->toEndWith('.mp4');
+    Storage::disk('public')->assertExists($after['video_path']);
+    Storage::disk('public')->assertMissing($old);
+
+    // A 13th picture is not added; removing the video works.
+    $this->actingAs($this->owner)->put('/website', ['enabled' => 1, 'remove_video' => 1, 'gallery' => [\Illuminate\Http\UploadedFile::fake()->image('b.jpg')]])->assertRedirect();
+    expect($site()['gallery'])->toHaveCount(12)->and($site()['video_path'])->toBeNull();
+    $this->get('/collection')->assertOk()->assertDontSee('<video id="heroVideo"', false);
+
+    // Only videos are accepted as the video.
+    $this->actingAs($this->owner)->put('/website', ['enabled' => 1, 'video' => \Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')])
+        ->assertSessionHasErrors('video');
+});
