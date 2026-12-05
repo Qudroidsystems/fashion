@@ -663,11 +663,7 @@
                                                 </a>
                                             @endif
 
-                                            @if (Route::has('register') && \App\Http\Controllers\Auth\RegisterController::enabled())
-                                            <div class="text-center mt-4">
-                                                <p class="mb-0 text-muted small">New fashion house? <a href="{{ route('register') }}" class="fw-semibold text-primary text-decoration-none">Create your account</a></p>
-                                            </div>
-                                            @endif
+                                            
                                         </div>
                                     </div><!-- end card body -->
                                 </div><!-- end card -->

@@ -59,17 +59,10 @@ class SiteService
         return $this->entitlements->has($tenant, 'website_full');
     }
 
-    /** The address the house's site is reachable at. */
+    /** The address the house's site is reachable at: the root of this installation. */
     public function url(Tenant $tenant): string
     {
-        if ($tenant->domain && $tenant->domain_verified_at && $this->entitlements->has($tenant, 'custom_domain')) {
-            return 'https://' . $tenant->domain;
-        }
-        if ($base = config('sites.domain')) {
-            return (request()->isSecure() ? 'https://' : 'http://') . $tenant->slug . '.' . $base;
-        }
-
-        return url('/s/' . $tenant->slug);
+        return rtrim(url('/'), '/');
     }
 
     /* ------------------------------- content ------------------------------- */

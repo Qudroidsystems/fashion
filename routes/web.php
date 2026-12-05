@@ -4,7 +4,6 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SearchController;
@@ -22,8 +21,8 @@ use Illuminate\Support\Facades\Session;
 */
 
 /*
-| House websites — registered first, so "/" on a house's subdomain is that house's site.
-| {slug}.SITES_DOMAIN, the preview address /s/{slug}, or the house's own verified domain.
+| The house's website and online shop — at the root of the site: "/" is the home page.
+| Registered first; staff sign in at /login and work under /dashboard and the module pages.
 */
 $siteRoutes = function (string $prefix) {
     $c = \App\Http\Controllers\Sites\SiteController::class;
@@ -83,45 +82,16 @@ $siteRoutes = function (string $prefix) {
     Route::post('/account/addresses', [$acc, 'saveAddress'])->name($prefix . 'account.addresses.save');
     Route::delete('/account/addresses/{address}', [$acc, 'deleteAddress'])->whereNumber('address')->name($prefix . 'account.addresses.delete');
 };
-if ($sitesDomain = config('sites.domain')) {
-    // Reserved labels (www, app, the platform's own subdomain…) never match, so those hosts keep the normal pages.
-    $notReserved = '(?!(?:' . implode('|', array_map(fn ($r) => preg_quote($r, '#'), config('sites.reserved', []))) . ')\\.)';
-    Route::domain('{site}.' . $sitesDomain)->where(['site' => $notReserved . '[a-z0-9][a-z0-9-]*'])->group(fn () => $siteRoutes('site.'));
-}
-Route::prefix('s/{site}')->where(['site' => '[a-z0-9][a-z0-9-]*'])->group(fn () => $siteRoutes('sitepath.'));
+Route::middleware(\App\Http\Middleware\HouseSite::class)->group(fn () => $siteRoutes('root.'));
 
-// Single-house installation with STORE_SINGLE_ROOT=true: the house's site and shop answer at the root of APP_URL.
-$singleRoot = config('tenancy.mode') === 'single' && config('store.single_root') && config('tenancy.default_tenant');
-if ($singleRoot) {
-    $siteRoutes('root.');
-    foreach (Route::getRoutes()->getRoutes() as $r) {
-        if (str_starts_with((string) $r->getName(), 'root.')) {
-            $r->defaults('site', config('tenancy.default_tenant'));
-        }
-    }
-}
+// Staff accounts are created by the owner from Users — no public sign-up.
+Auth::routes(['verify' => true, 'register' => false]);
 
-// Public landing page, for everyone. Signed-in users see "Open dashboard" instead of "Sign in";
-// logging in still lands on /dashboard (LoginController::$redirectTo).
-if (! $singleRoot) Route::get('/', fn () => view('landing', [
-    'siteName'   => config('landing.brand') ?: config('app.name', 'Fashion House Platform'),
-    'mobile'     => array_merge(['android_url' => null, 'ios_url' => null, 'is_demo' => true], (array) config('landing.app', [])),
-    'signedIn'   => Auth::check(),
-    // Plans as the platform super admin set them (empty before migrating, or in single-house mode).
-    'plans'      => rescue(fn () => app(\App\Services\Billing\Entitlements::class)->enabled()
-        ? \App\Models\Plan::where('is_active', true)->where('is_public', true)->ordered()->get() : collect(), collect(), false),
-    'canSignUp'  => ! Auth::check() && config('tenancy.mode') !== 'single' && config('tenancy.self_signup') && \Illuminate\Support\Facades\Route::has('register'),
-]))->name('home');
-
-Auth::routes(['verify' => true]);
-
-// Sign in / sign up with Google, and finishing a new account (its fashion house).
+// Staff sign in with Google (existing accounts only).
 Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.google');
 Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleController::class, 'callback'])->middleware('throttle:20,1')->name('auth.google.callback');
 // Shoppers on every house shop come back from Google here (one fixed redirect URI for all shops).
 Route::get('/shop-auth/google/callback', [\App\Http\Controllers\Sites\ShopGoogleController::class, 'callback'])->middleware('throttle:30,1')->name('shop.google.callback');
-Route::get('/welcome', [\App\Http\Controllers\Auth\OnboardingController::class, 'show'])->name('onboarding.show');
-Route::post('/welcome', [\App\Http\Controllers\Auth\OnboardingController::class, 'store'])->name('onboarding.store');
 
 // CSRF refresh (used by long-open pages)
 Route::get('/refresh-csrf', function () {
@@ -144,9 +114,6 @@ Route::post('/m/{token}', [\App\Http\Controllers\Measurements\PublicMeasurementC
 */
 
 // Online payments (SRS FR-ORD-008, FR-ADM-004): provider webhook per house and the customer's return page.
-// Platform subscription payments (the platform's own Paystack account)
-Route::post('/webhooks/billing/paystack', [\App\Http\Controllers\Billing\BillingController::class, 'webhook'])
-    ->middleware('throttle:120,1')->name('webhooks.billing');
 
 // Client project tracking page (no login; random revocable token — SRS FR-PRJ-006, scenario 39)
 Route::get('/t/{token}', [\App\Http\Controllers\Projects\TrackingController::class, 'show'])
@@ -173,7 +140,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/notifications', 'updateNotifications')->name('notifications');
         Route::post('/phones/{device}/remove', 'removePhone')->whereNumber('device')->name('phones.remove');
     });
-    Route::post('/switch-tenant', [ProfileController::class, 'switchTenant'])->name('tenant.switch');
 
     // ── Notifications ───────────────────────────────────────────────────
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
@@ -203,17 +169,6 @@ Route::middleware('auth')->group(function () {
         Route::resource('branches', BranchController::class)->only(['index', 'store', 'update', 'destroy']);
     });
 
-    // ── Platform operator (multi-tenant mode) ───────────────────────────
-    Route::prefix('platform')->name('platform.')->group(function () {
-        Route::get('/tenants', [PlatformTenantController::class, 'index'])->name('tenants.index');
-        Route::post('/tenants', [PlatformTenantController::class, 'store'])->name('tenants.store');
-        Route::patch('/tenants/{tenant}/status', [PlatformTenantController::class, 'updateStatus'])->name('tenants.status');
-        Route::post('/tenants/{tenant}/plan', [\App\Http\Controllers\Platform\PlanController::class, 'setTenantPlan'])->name('tenants.plan');
-        Route::get('/plans', [\App\Http\Controllers\Platform\PlanController::class, 'index'])->name('plans.index');
-        Route::post('/plans', [\App\Http\Controllers\Platform\PlanController::class, 'store'])->name('plans.store');
-        Route::put('/plans/{plan}', [\App\Http\Controllers\Platform\PlanController::class, 'update'])->name('plans.update');
-    });
-
     // ── Business modules (SRS roadmap), one route file each ─────────────
     require __DIR__ . '/modules/customers.php';
     require __DIR__ . '/modules/measurements.php';
@@ -233,14 +188,8 @@ Route::middleware('auth')->group(function () {
     // House website (settings and the enquiries it receives)
     Route::get('/website', [\App\Http\Controllers\Sites\WebsiteController::class, 'edit'])->name('website.edit');
     Route::put('/website', [\App\Http\Controllers\Sites\WebsiteController::class, 'update'])->name('website.update');
-    Route::post('/website/domain-check', [\App\Http\Controllers\Sites\WebsiteController::class, 'checkDomain'])->name('website.domain-check');
     Route::get('/website/enquiries', [\App\Http\Controllers\Sites\WebsiteController::class, 'enquiries'])->name('site-enquiries.index');
     Route::patch('/website/enquiries/{enquiry}', [\App\Http\Controllers\Sites\WebsiteController::class, 'updateEnquiry'])->name('site-enquiries.update');
     Route::post('/website/enquiries/{enquiry}/convert', [\App\Http\Controllers\Sites\WebsiteController::class, 'convert'])->name('site-enquiries.convert');
 
-    // Plan & billing (subscriptions, multi-house mode)
-    Route::get('/billing', [\App\Http\Controllers\Billing\BillingController::class, 'index'])->name('billing.index');
-    Route::post('/billing/plan', [\App\Http\Controllers\Billing\BillingController::class, 'choose'])->name('billing.choose');
-    Route::get('/billing/return', [\App\Http\Controllers\Billing\BillingController::class, 'return'])->name('billing.return');
-    Route::post('/billing/cancel', [\App\Http\Controllers\Billing\BillingController::class, 'cancel'])->name('billing.cancel');
 });

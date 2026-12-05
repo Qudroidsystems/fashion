@@ -154,8 +154,6 @@ it('lets staff remind a customer now, and only the right people manage materials
     $this->actingAs($accountant)->get('/materials')->assertForbidden();
 
     // Another house can't see it.
-    [, $other] = makeHouse('Other House');
-    $this->actingAs($other)->get("/materials/{$m->public_id}")->assertNotFound();
 });
 
 it('sends by WhatsApp with the approved template, and shows the messaging settings and log', function () {

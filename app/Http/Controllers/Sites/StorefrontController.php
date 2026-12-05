@@ -34,7 +34,8 @@ abstract class StorefrontController extends Controller
     /** Run $fn inside the house, or show "site not available". $needShop: the online shop must be open too. */
     protected function house(Request $request, string $site, Closure $fn, bool $needShop = false): Response
     {
-        $tenant = $this->sites->bySlug($site);
+        // Single-house edition: the site at the root always belongs to the installation's house.
+        $tenant = $this->sites->bySlug(config('tenancy.default_tenant') ?: $site);
         if (! $tenant) {
             return response()->view('sites.missing', ['slug' => $site], 404);
         }
@@ -77,13 +78,27 @@ abstract class StorefrontController extends Controller
             'hasProducts' => \App\Models\Product::inCatalogue()->whereHas('variants', fn ($v) => $v->where('is_active', true))->exists(),
             'waNumber'    => WhatsApp::houseNumber($t) && ($t->setting('website.whatsapp') || StoreSettings::get($t, 'whatsapp.number')) ? WhatsApp::houseNumber($t) : null,
             'assets'      => asset(config('store.assets', 'ecommerce_website')),
+            'payWays'     => self::payWays((array) (StoreSettings::get($t)['methods'] ?? [])),
         ];
     }
 
-    /** Link prefix: "" on a subdomain or own domain, "/s/{slug}" on the preview address. */
+    /** "card, bank transfer or pay on delivery" — the ways to pay that are switched on, in words. */
+    public static function payWays(array $methods): string
+    {
+        $ways = collect([
+            'card'            => ! empty($methods['paystack']) || ! empty($methods['stripe']),
+            'bank transfer'   => ! empty($methods['bank_transfer']),
+            'pay on delivery' => ! empty($methods['pay_on_delivery']),
+            'order on WhatsApp' => ! empty($methods['whatsapp']),
+        ])->filter()->keys();
+
+        return $ways->count() > 1 ? $ways->slice(0, -1)->implode(', ') . ' or ' . $ways->last() : (string) $ways->first();
+    }
+
+    /** Link prefix: the site is at the root of the installation (plus the folder it is served from, if any). */
     protected function base(Request $request, Tenant $tenant): string
     {
-        return str_starts_with((string) $request->route()?->getName(), 'sitepath.') ? '/s/' . $tenant->slug : '';
+        return rtrim($request->getBaseUrl(), '/');
     }
 
     /** Absolute link on the site (for e-mails, payment returns and WhatsApp messages). */

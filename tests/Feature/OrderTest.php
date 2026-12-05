@@ -238,12 +238,9 @@ it('runs quote → order → invoice → payment through the web screens', funct
 
 it('keeps orders and payments inside their house and enforces permissions', function () {
     $order = asOwner($this, fn () => app(OrderService::class)->saveOrder(null, ['customer_id' => $this->customer->id], [gownLine($this)]));
-    [, $otherOwner] = makeHouse('Other');
     $tailor = addStaff($this->house, 'Tailor');
     $cashier = addStaff($this->house, 'Cashier');
 
-    $this->actingAs($otherOwner)->get("/orders/{$order->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->get('/orders')->assertOk()->assertDontSee($order->number);
 
     $this->actingAs($tailor)->get("/orders/{$order->public_id}")->assertOk()->assertDontSee('₦310,000');   // no money for tailors
     $this->actingAs($tailor)->get('/orders/create')->assertForbidden();

@@ -67,22 +67,6 @@ Artisan::command('fhmp:production-kit {tenant? : slug; all houses when omitted}'
     });
 })->purpose('Install the starter production workflows and quality checklist (skips houses that already have workflows)');
 
-/* Subscriptions: trials ending, renewals (saved card), failed-payment retries, grace periods, notices. */
-Artisan::command('fhmp:billing', function (\App\Services\Billing\SubscriptionService $subs) {
-    if (! app(\App\Services\Billing\Entitlements::class)->enabled()) {
-        $this->info('Subscriptions are off (single-house mode or BILLING_ENABLED=false).');
-
-        return;
-    }
-    $r = $subs->run();
-    $this->info("Renewed {$r['renewed']}, failed {$r['failed']}, moved to free {$r['to_free']}, notices {$r['notices']}.");
-})->purpose('Renew house subscriptions and move unpaid ones to the free plan');
-\Illuminate\Support\Facades\Schedule::command('fhmp:billing')->hourly()->withoutOverlapping();
-
-Artisan::command('fhmp:billing-plans', function () {
-    $this->info(\App\Support\Billing\PlanDefaults::install() . ' default plan(s) added.');
-})->purpose('Add the four starting plans if they are missing');
-
 /*
 | FR-MEA-011: remind staff to re-measure customers whose last approved
 | measurements are older than the house's review interval. One follow-up
@@ -313,3 +297,20 @@ Artisan::command('fhmp:reset-password {email : the account\'s e-mail or username
 
     return 0;
 })->purpose('Set a new password for an account (prompts; nothing in shell history)');
+
+/* The house's website: fill in default content (texts, slides, policies, sample products and styles). Only fills what is empty. */
+Artisan::command('fhmp:website-defaults', function (\App\Support\Website\DefaultWebsite $website) {
+    $tenant = \App\Models\Tenant::where('slug', config('tenancy.default_tenant'))->first();
+    if (! $tenant) {
+        $this->error('The fashion house "' . config('tenancy.default_tenant') . '" does not exist yet: run php artisan db:seed first.');
+
+        return 1;
+    }
+    $added = $website->install($tenant);
+    foreach ($added as $line) {
+        $this->line('  ' . $line);
+    }
+    $this->info($added ? 'Website ready: ' . url('/') : 'Nothing to add: the website already has its content.');
+
+    return 0;
+})->purpose('Give the house website its default content (only fills what is empty)');

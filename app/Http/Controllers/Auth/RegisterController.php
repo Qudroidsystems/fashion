@@ -33,7 +33,7 @@ class RegisterController extends Controller
 
     public static function enabled(): bool
     {
-        return config('tenancy.mode') !== 'single' && config('tenancy.self_signup');
+        return false;   // single-house edition: staff are added by the owner
     }
 
     protected function validator(array $data)

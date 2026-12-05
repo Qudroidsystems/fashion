@@ -53,7 +53,7 @@ class EnforcePlan
             return response()->json(['success' => false, 'code' => 'plan_feature_locked', 'feature' => $feature, 'message' => $message], 403);
         }
         if ($request->isMethodSafe()) {
-            return redirect()->route('billing.index')->withErrors(['plan' => $message]);
+            return redirect()->route('dashboard')->withErrors(['plan' => $message]);
         }
 
         return back()->withErrors(['plan' => $message])->withInput();

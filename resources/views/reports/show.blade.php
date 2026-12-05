@@ -25,7 +25,7 @@
                             <li><a class="dropdown-item" href="{{ route('reports.export', [$report->key(), 'xlsx'] + $q) }}"><i class="ri-file-excel-2-line me-2"></i>Excel (.xlsx)</a></li>
                             <li><a class="dropdown-item" href="{{ route('reports.export', [$report->key(), 'csv'] + $q) }}"><i class="ri-file-text-line me-2"></i>CSV</a></li>
                         @else
-                            <li><span class="dropdown-item-text small text-muted"><i class="ri-lock-line me-1"></i>Excel and CSV come with a plan that includes exports. <a href="{{ route('billing.index') }}">See plans</a></span></li>
+                            <li><span class="dropdown-item-text small text-muted"><i class="ri-lock-line me-1"></i>Excel and CSV come with a plan that includes exports.</span></li>
                         @endif
                     </ul>
                 </div>
@@ -116,7 +116,7 @@
                 <div class="mb-3" style="font-size:42px;color:var(--cb-muted)"><i class="ri-lock-line"></i></div>
                 <h5 class="mb-2">This report is not in your plan yet</h5>
                 <p class="text-muted mx-auto mb-3" style="max-width:520px">{{ $lockText }}</p>
-                <a href="{{ route('billing.index') }}" class="action-btn btn-primary-cb"><i class="ri-vip-crown-line"></i>See plans</a>
+                
             </div>
         </div>
     @else

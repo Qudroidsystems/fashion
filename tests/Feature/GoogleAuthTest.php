@@ -28,30 +28,6 @@ function googleReturns($test, array $profile): \Illuminate\Testing\TestResponse
     return $test->get('/auth/google/callback?code=4/abc&state=' . $q['state']);
 }
 
-it('signs up a new person with Google and has them complete their account (their fashion house)', function () {
-    $this->get('/login')->assertOk()->assertSee('Continue with Google');
-    $this->get('/register')->assertOk()->assertSee('Sign up with Google');
-
-    googleReturns($this, ['sub' => '1098', 'email' => 'Adunni@Gmail.com', 'email_verified' => true, 'name' => 'Adunni Bello'])
-        ->assertRedirect('/welcome');
-    $user = User::where('email', 'adunni@gmail.com')->firstOrFail();
-    expect($user->google_id)->toBe('1098')->and($user->email_verified_at)->not->toBeNull();
-    $this->assertAuthenticatedAs($user);
-
-    // Anywhere they go, they are asked to finish first.
-    $this->get('/dashboard')->assertRedirect('/welcome');
-    $this->get('/welcome')->assertOk()->assertSee('Complete your account')->assertSee('adunni@gmail.com');
-    $this->post('/welcome', ['name' => 'Adunni Bello', 'business_name' => 'Adunni Couture', 'phone_number' => '08031112222',
-        'city' => 'Lekki', 'currency_code' => 'NGN', 'timezone' => 'Africa/Lagos'])->assertRedirect('/dashboard');
-
-    $house = Tenant::where('name', 'Adunni Couture')->firstOrFail();
-    expect(TenantMembership::withoutTenantScope()->where('tenant_id', $house->id)->where('user_id', $user->id)->value('is_owner'))->toBeTruthy()
-        ->and(Subscription::where('tenant_id', $house->id)->first()->status)->toBe('trialing')
-        ->and($user->fresh()->phone_number)->toBe('08031112222');
-    $this->get('/dashboard')->assertOk()->assertSee('Adunni Couture');
-    $this->get('/welcome')->assertRedirect('/dashboard');
-});
-
 it('signs existing users in with Google by their verified e-mail, and refuses what it should', function () {
     [, $owner] = makeHouse('Atelier');
     $this->post('/logout');

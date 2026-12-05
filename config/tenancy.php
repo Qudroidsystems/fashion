@@ -4,21 +4,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Tenancy mode
+    | Single fashion house
     |--------------------------------------------------------------------------
     |
-    | multi  — SaaS: many fashion houses share this installation. A user works
-    |          inside the tenant(s) they have an active membership in, and can
-    |          switch between them. Platform operators manage tenants.
-    |
-    | single — one fashion house per installation. Every request runs inside
-    |          the default tenant below; tenant switching and the platform
-    |          screens are hidden. The data model is identical, so a single
-    |          installation can later be turned into SaaS without migrations.
+    | This edition runs ONE fashion house per installation. Every request runs
+    | inside the default tenant below; there is no sign-up for new houses, no
+    | house switching, no platform screens and no subscription plans.
+    | (The multi-tenant SaaS edition is the separate fashionMultitenant project.)
+    | The data keeps its tenant_id columns: they always point at this house.
     |
     */
 
-    'mode' => env('TENANCY_MODE', 'multi'),
+    'mode' => 'single',
 
     // Slug of the tenant used in single mode (created by the seeder).
     'default_tenant' => env('TENANCY_DEFAULT_TENANT', 'default'),
@@ -29,7 +26,7 @@ return [
 
     // Allow anyone to create a new fashion house from the register page
     // (multi mode only). When false, only platform operators create tenants.
-    'self_signup' => env('TENANCY_SELF_SIGNUP', true),
+    'self_signup' => false,
 
     // Subscription states (SRS FR-TEN-005) that may still use the app.
     'usable_statuses' => ['trial', 'active', 'past_due'],

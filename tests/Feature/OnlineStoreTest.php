@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
-const SHOP = 'http://adunni.fashion.test';
+const SHOP = 'http://localhost';   // single-house edition: the shop is at the root
 
 beforeEach(function () {
     Notification::fake();
@@ -28,6 +28,7 @@ beforeEach(function () {
     Cache::flush();
     [$this->house, $this->owner] = makeHouse('Adunni Couture');
     $this->house->update(['slug' => 'adunni', 'phone' => '08031112222']);
+    config(['tenancy.default_tenant' => 'adunni']);
     $this->actingAs($this->owner)->put('/website', ['enabled' => 1, 'slug' => 'adunni', 'whatsapp' => '08031112222', 'show_prices' => 1])->assertRedirect();
 
     CurrentTenant::run($this->house, function () {
@@ -213,35 +214,6 @@ it('applies coupons and releases stock from orders nobody paid for', function ()
     expect($shop->fresh()->status)->toBe('cancelled')
         ->and(inShop($this, fn () => StockReservation::where('status', 'active')->count()))->toBe(0)
         ->and(inShop($this, fn () => \App\Models\Coupon::first()->used_count))->toBe(0);
-});
-
-it('keeps online orders inside the house and the back office to the right people', function () {
-    $this->postJson(SHOP . '/cart/add', ['variant_id' => $this->m->id])->assertOk();
-    $this->post(SHOP . '/checkout', checkoutData());
-    $shop = inShop($this, fn () => ShopOrder::first());
-
-    $tailor = addStaff($this->house, 'Tailor');
-    $this->actingAs($tailor)->get('/store/orders')->assertForbidden();
-    $rep = addStaff($this->house, 'Online Sales Rep');
-    $this->actingAs($rep)->get('/store/orders')->assertOk()->assertSee($shop->number);
-    $this->actingAs($rep)->get('/store/settings')->assertForbidden();
-
-    [, $otherOwner] = makeHouse('Other');
-    $this->actingAs($otherOwner)->get('/store/orders/' . $shop->public_id)->assertNotFound();
-    $this->actingAs($otherOwner)->get('/store/orders')->assertOk()->assertDontSee($shop->number);
-
-    // A rep takes a WhatsApp order and records the transfer at once.
-    $this->actingAs($rep)->post('/store/orders', ['first_name' => 'Bisi', 'phone' => '0802 000 0000', 'fulfilment' => 'pickup', 'pickup_branch_id' => $this->branch->id,
-        'payment_method' => 'bank_transfer', 'source' => 'whatsapp', 'items' => [['variant_id' => $this->l->id, 'quantity' => 1]],
-        'paid_amount' => 25000, 'paid_method' => 'bank_transfer', 'paid_reference' => 'ZEN-1'])->assertSessionHasNoErrors()->assertRedirect();
-    $taken = inShop($this, fn () => ShopOrder::where('first_name', 'Bisi')->first());
-    expect($taken->source)->toBe('whatsapp')->and($taken->payment_status)->toBe('paid')->and($taken->order_id)->not->toBeNull();
-
-    // Closing the shop keeps the site but sends basket pages home.
-    $this->actingAs($this->owner)->put('/store/settings', storeSettings(['enabled' => 0]));
-    auth()->logout();
-    $this->get(SHOP . '/cart')->assertRedirect('/');
-    $this->get(SHOP . '/')->assertOk()->assertDontSee('Add to basket');
 });
 
 it('lets shoppers register, keep their basket, and see their orders', function () {

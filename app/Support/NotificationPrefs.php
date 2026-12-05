@@ -23,7 +23,7 @@ class NotificationPrefs
         'fittings'      => ['Fittings & appointments', 'Fittings due and appointments booked with you', [Notifications\FittingReminderDue::class, Notifications\AppointmentBooked::class]],
         'projects'      => ['Weddings & projects', 'Project milestones published', [Notifications\ProjectPublished::class]],
         'stock'         => ['Stock', 'Low stock and customer materials due back', [Notifications\LowStock::class, Notifications\MaterialsAwaitingReturn::class]],
-        'account'       => ['Subscription & summaries', 'Plan and billing news, the weekly summary', [Notifications\BillingNotice::class, Notifications\WeeklySummaryNotice::class]],
+        'account'       => ['Summaries', 'The weekly summary', [Notifications\WeeklySummaryNotice::class]],
     ];
 
     public static function topicOf(string $notificationClass): ?string

@@ -49,17 +49,6 @@ class ResolveTenant
                 return $next($request);
             }
 
-            if ($user->is_platform_admin && config('tenancy.mode') !== 'single') {
-                return redirect()->route('platform.tenants.index');
-            }
-
-            // Signed up (e.g. with Google) and never part of any house yet: finish the account.
-            // Staff whose access was removed are signed out as before.
-            if (\App\Http\Controllers\Auth\RegisterController::enabled()
-                && ! TenantMembership::withoutTenantScope()->where('user_id', $user->id)->exists()) {
-                return redirect()->route('onboarding.show');
-            }
-
             return $this->signOut($request, 'Your account is not linked to an active fashion house. Please contact your administrator.');
         }
 

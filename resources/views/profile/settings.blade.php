@@ -277,13 +277,7 @@
                                                     <td>{{ $m->branch?->name ?? 'All branches' }}</td>
                                                     <td><span class="badge {{ $m->status === 'active' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($m->status) }}</span></td>
                                                     <td class="text-end">
-                                                        @if($m->status === 'active' && $m->tenant_id !== $currentTenant?->id && config('tenancy.mode') !== 'single')
-                                                        <form method="POST" action="{{ route('tenant.switch') }}">
-                                                            @csrf
-                                                            <input type="hidden" name="tenant" value="{{ $m->tenant->public_id }}">
-                                                            <button class="btn btn-sm btn-soft-primary">Switch to</button>
-                                                        </form>
-                                                        @elseif($m->tenant_id === $currentTenant?->id)
+                                                        @if($m->tenant_id === $currentTenant?->id)
                                                             <span class="text-muted small">Current</span>
                                                         @endif
                                                     </td>

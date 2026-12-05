@@ -137,24 +137,6 @@ class ProfileController extends Controller
     }
 
     /** Switch the fashion house you are working in (multi-tenant mode). */
-    public function switchTenant(Request $request): RedirectResponse
-    {
-        abort_if(CurrentTenant::isSingleMode(), 404);
-
-        $request->validate(['tenant' => 'required|string']);
-
-        $membership = $request->user()->memberships()->active()
-            ->whereHas('tenant', fn ($q) => $q->where('public_id', $request->tenant))
-            ->with('tenant')->first();
-
-        abort_unless($membership, 403, 'You are not an active member of that fashion house.');
-
-        $request->session()->put('tenant_id', $membership->tenant_id);
-        $request->session()->regenerate();
-
-        return redirect()->route('dashboard')->with('success', 'Now working in ' . $membership->tenant->name . '.');
-    }
-
     /** Profile › Notifications: which alerts reach my phone in this house, and quiet hours. */
     public function updateNotifications(Request $request): RedirectResponse
     {

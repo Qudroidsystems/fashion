@@ -46,14 +46,6 @@ it('blocks a tailor from staff management', function () {
     $this->actingAs($tailor)->get('/settings/house')->assertForbidden();
 });
 
-it('sends a new user with no fashion house to complete their account, or signs them out when sign-up is off', function () {
-    $loner = User::factory()->create();
-    $this->actingAs($loner)->get('/dashboard')->assertRedirect('/welcome');
-
-    config(['tenancy.self_signup' => false]);
-    $this->actingAs($loner)->get('/dashboard')->assertRedirect('/login');
-});
-
 it('signs out staff whose access to their fashion house was removed', function () {
     [$tenant] = makeHouse();
     $tailor = addStaff($tenant, 'Tailor');
@@ -68,19 +60,4 @@ it('forces a temporary password to be changed first', function () {
 
     $this->actingAs($temp)->get('/dashboard')->assertRedirect(route('profile.settings', ['tab' => 'security']));
     $this->actingAs($temp)->get('/profile/settings')->assertOk();
-});
-
-it('lets someone register a new fashion house as its owner', function () {
-    $this->post('/register', [
-        'business_name' => 'Kente Kings', 'name' => 'Ama Mensah', 'email' => 'ama@example.com',
-        'password' => 'secret-pass-1', 'password_confirmation' => 'secret-pass-1',
-    ])->assertRedirect('/dashboard');
-
-    $user = User::where('email', 'ama@example.com')->first();
-    $tenant = \App\Models\Tenant::where('name', 'Kente Kings')->first();
-
-    expect($tenant->status)->toBe('trial')
-        ->and($user->isMemberOf($tenant))->toBeTrue();
-
-    $this->get('/dashboard')->assertOk()->assertSee('Kente Kings');
 });

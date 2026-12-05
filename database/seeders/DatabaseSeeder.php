@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PermissionSeeder::class,
             DefaultTenantSeeder::class,
+            DefaultWebsiteSeeder::class,   // the website opens with full default content
         ]);
     }
 }

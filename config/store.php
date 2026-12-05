@@ -29,5 +29,5 @@ return [
     'whatsapp_api_version' => env('WHATSAPP_API_VERSION', 'v21.0'),
 
     // Single-house installations: serve the house's site and shop at the root of APP_URL instead of the landing page.
-    'single_root' => (bool) env('STORE_SINGLE_ROOT', false),
+    'single_root' => true,   // the house's website and shop answer at the root of APP_URL
 ];

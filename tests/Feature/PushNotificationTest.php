@@ -30,6 +30,7 @@ beforeEach(function () {
     Cache::flush();
     [$this->house, $this->owner] = makeHouse('Adunni Couture');
     $this->house->update(['slug' => 'adunni']);
+    config(['tenancy.default_tenant' => 'adunni']);
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     openssl_pkey_export($key, $pem);
     config(['services.fcm.enabled' => true, 'services.fcm.credentials' => json_encode([
