@@ -33,6 +33,36 @@
                 </div>
             </x-cb.card>
 
+            <x-cb.card title="Video & lookbook" icon="ri-movie-2-line" class="mt-3">
+                <p class="small text-muted">The video plays at the top of the Collection page and in the home page; lookbook pictures appear as a gallery customers can open full screen. Fittings, finished pieces, happy clients and the workroom work best.</p>
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label class="form-label">Video</label>
+                        @if(! empty($site['video_path']))
+                            <video src="{{ asset('storage/' . $site['video_path']) }}" class="w-100 rounded mb-2" style="max-height:180px;object-fit:cover;background:#111" muted loop playsinline controls preload="metadata"></video>
+                            <label class="small d-flex gap-1 mb-2"><input type="checkbox" name="remove_video" value="1"> Remove this video</label>
+                        @endif
+                        <input type="file" name="video" class="form-control" accept="video/mp4,video/webm,video/quicktime">
+                        <div class="form-text">MP4 (or WebM / MOV), up to 50 MB. Short and silent loops of 10–30 seconds look best; landscape.</div>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label">Lookbook pictures <span class="text-muted small">({{ count($site['gallery'] ?? []) }} of 12)</span></label>
+                        @if(! empty($site['gallery']))
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                @foreach($site['gallery'] as $path)
+                                    <label class="position-relative" style="width:64px">
+                                        <img src="{{ asset('storage/' . $path) }}" alt="" style="width:64px;height:80px;object-fit:cover;border-radius:8px">
+                                        <span class="small d-flex gap-1 align-items-center mt-1"><input type="checkbox" name="remove_gallery[]" value="{{ $path }}"> Remove</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        @endif
+                        <input type="file" name="gallery[]" class="form-control" accept="image/*" multiple>
+                        <div class="form-text">Add up to 12 pictures (JPG, PNG or WebP, 5 MB each). Portrait photos look best.</div>
+                    </div>
+                </div>
+            </x-cb.card>
+
             <x-cb.card title="Featured styles" icon="ri-star-line" class="mt-3">
                 @if($styles->isEmpty())
                     <p class="small text-muted mb-0">Publish styles and tick “show in catalogue” to put them on your site.</p>

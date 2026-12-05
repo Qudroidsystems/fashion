@@ -70,6 +70,15 @@ class DefaultWebsite
         ['promo', 'banner/banner-w-text2.jpg', 'BRIDAL & EVENING', 'Gowns cut for you', 'See the collection and book a fitting.', 'View collection', 'collection', 'dark'],
     ];
 
+    /** Lookbook pictures (shop template) and the house video. */
+    public const GALLERY = [
+        'gallery/gallery-1.jpg', 'collections/cls-header.jpg', 'gallery/gallery-3.jpg', 'gallery/gallery-cls1.jpg',
+        'gallery/gallery-5.jpg', 'gallery/lookbook-4.jpg', 'gallery/gallery-cls3.jpg', 'gallery/lookbook-1.jpg',
+        'gallery/gallery-cls2.jpg', 'gallery/lookbook-3.jpg', 'gallery/gallery-cls4.jpg', 'gallery/lookbook-2.jpg',
+    ];
+
+    public const VIDEO = 'video/bg-video1.mp4';
+
     public const SIZE_GUIDE = "Women (bust / waist / hips, in inches)\n"
         . "XS: 32 / 25 / 35\nS: 34 / 27 / 37\nM: 36 / 29 / 39\nL: 39 / 32 / 42\nXL: 42 / 35 / 45\n\n"
         . "Men (chest / waist, in inches)\n"
@@ -135,6 +144,16 @@ class DefaultWebsite
         if (empty($site['hero_path']) && ($path = $this->copy($tenant, 'banner/about-us.jpg', 'website'))) {
             $site['hero_path'] = $path;
             $added++;
+        }
+        if (empty($site['video_path']) && ($path = $this->copy($tenant, self::VIDEO, 'site'))) {
+            $site['video_path'] = $path;
+            $this->log[] = 'website video';
+        }
+        if (empty($site['gallery'])) {
+            $site['gallery'] = array_values(array_filter(array_map(fn ($pic) => $this->copy($tenant, $pic, 'site/gallery'), self::GALLERY)));
+            if ($site['gallery']) {
+                $this->log[] = count($site['gallery']) . ' lookbook picture(s)';
+            }
         }
         $settings['website'] = $site;
 

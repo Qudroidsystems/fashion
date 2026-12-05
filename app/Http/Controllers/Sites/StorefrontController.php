@@ -79,6 +79,9 @@ abstract class StorefrontController extends Controller
             'waNumber'    => WhatsApp::houseNumber($t) && ($t->setting('website.whatsapp') || StoreSettings::get($t, 'whatsapp.number')) ? WhatsApp::houseNumber($t) : null,
             'assets'      => asset(config('store.assets', 'ecommerce_website')),
             'payWays'     => self::payWays((array) (StoreSettings::get($t)['methods'] ?? [])),
+            // Lookbook photos and the house video (Website settings).
+            'gallery'     => collect((array) $t->setting('website.gallery', []))->filter()->map(fn ($p) => asset('storage/' . $p))->values(),
+            'video'       => ($v = $t->setting('website.video_path')) ? asset('storage/' . $v) : null,
         ];
     }
 
