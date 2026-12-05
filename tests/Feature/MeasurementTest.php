@@ -196,10 +196,7 @@ it('rejects invalid, revoked and attempt-locked links', function () {
 
 it('keeps measurements inside their house and enforces permissions', function () {
     $s = approvedSession($this);
-    [$other, $otherOwner] = makeHouse('Other');
 
-    $this->actingAs($otherOwner)->get("/measurements/{$s->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->get('/measurements')->assertOk()->assertDontSee('Ngozi');
 
     $cashier = addStaff($this->house, 'Cashier');
     $this->actingAs($cashier)->get("/measurements/{$s->public_id}")->assertForbidden();

@@ -124,6 +124,19 @@ class StaffAppController extends Controller
             ])->values()->all();
         }
 
+        // Online store: what needs someone (only for people who handle online orders, on plans with the shop).
+        if ($u->can('View online orders') && app(\App\Services\Billing\Entitlements::class)->has(CurrentTenant::get(), 'online_store')) {
+            $shop = \App\Models\ShopOrder::query();
+            $todayUtc = $now->copy()->startOfDay()->utc();
+            $out['online'] = [
+                'to_confirm' => (clone $shop)->where('status', 'awaiting_confirmation')->count(),
+                'receipts'   => (clone $shop)->where('payment_status', 'pending')->where('status', '!=', 'cancelled')->count(),
+                'to_send'    => (clone $shop)->whereIn('status', ['confirmed', 'processing'])->count(),
+                'today'      => (clone $shop)->whereNotIn('status', ['cancelled', 'pending_payment'])->where('created_at', '>=', $todayUtc)->count(),
+                'today_total' => (float) (clone $shop)->whereNotIn('status', ['cancelled', 'pending_payment'])->where('created_at', '>=', $todayUtc)->sum('total'),
+            ];
+        }
+
         return response()->json(['success' => true, 'data' => $out]);
     }
 
@@ -230,22 +243,6 @@ class StaffAppController extends Controller
     /** Turns a notification's web link into something the app can open. */
     protected function target(?string $url): ?array
     {
-        if (! $url) {
-            return null;
-        }
-        $path = parse_url($url, PHP_URL_PATH) ?: '';
-        $map = [
-            '#/orders/([A-Za-z0-9-]+)$#'           => 'order',
-            '#/customers/([A-Za-z0-9-]+)$#'        => 'customer',
-            '#/production/tasks/([A-Za-z0-9-]+)$#' => 'task',
-            '#/inventory/([A-Za-z0-9-]+)$#'        => 'item',
-        ];
-        foreach ($map as $re => $type) {
-            if (preg_match($re, $path, $m)) {
-                return ['type' => $type, 'id' => $m[1]];
-            }
-        }
-
-        return null;
+        return \App\Support\AppLink::target($url);
     }
 }

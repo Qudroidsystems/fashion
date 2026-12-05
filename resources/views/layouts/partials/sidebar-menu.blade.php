@@ -326,14 +326,6 @@
                 <i class="ri-global-line"></i> <span>Website</span>@if($locked('website'))<i class="ri-lock-line ms-1 small opacity-75"></i>@endif
             </a>
         </li>
-        @if($ent->enabled())
-        <li class="nav-item">
-            <a class="nav-link menu-link {{ request()->routeIs('billing.*') ? 'active' : '' }}" href="{{ route('billing.index') }}">
-                <i class="ri-vip-crown-line"></i> <span>Plan & billing</span>
-                @if($p = $ent->plan($currentTenant))<span class="badge rounded-pill bg-secondary-subtle text-secondary ms-auto" style="font-size:9px;">{{ $p->name }}</span>@endif
-            </a>
-        </li>
-        @endif
         @endcan
         @canany(['View branch', 'Manage branch'])
         <li class="nav-item">
@@ -343,23 +335,6 @@
         </li>
         @endcanany
     @endcanany
-@endif
-
-{{-- PLATFORM (SaaS operator) --}}
-@if($u->is_platform_admin && config('tenancy.mode') !== 'single')
-    <li class="menu-title"><i class="ri-more-fill"></i> <span>Platform</span></li>
-    <li class="nav-item">
-        <a class="nav-link menu-link {{ request()->routeIs('platform.tenants.*') ? 'active' : '' }}" href="{{ route('platform.tenants.index') }}">
-            <i class="ri-community-line"></i> <span>Fashion Houses</span>
-        </a>
-    </li>
-    @if(config('billing.enabled'))
-    <li class="nav-item">
-        <a class="nav-link menu-link {{ request()->routeIs('platform.plans.*') ? 'active' : '' }}" href="{{ route('platform.plans.index') }}">
-            <i class="ri-price-tag-3-line"></i> <span>Plans</span>
-        </a>
-    </li>
-    @endif
 @endif
 
 {{-- MY ACCOUNT --}}

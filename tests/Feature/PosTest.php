@@ -242,9 +242,6 @@ it('renders the till, sales, shift and receipt screens, and keeps houses and rol
     $this->get("/pos/shifts/{$shift->public_id}")->assertOk()->assertSee('Count &amp; close', false);
     $this->getJson('/search?q=' . $sale->number)->assertOk()->assertJsonPath('results.0.category', 'POS sales');
 
-    [, $otherOwner] = makeHouse('Other');
-    $this->actingAs($otherOwner)->get("/pos/sales/{$sale->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->get("/pos/shifts/{$shift->public_id}")->assertNotFound();
 
     $cashier = addStaff($this->house, 'Cashier');
     $this->actingAs($cashier)->get('/pos')->assertOk();

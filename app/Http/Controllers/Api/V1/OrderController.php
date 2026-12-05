@@ -328,12 +328,13 @@ class OrderController extends Controller
         return response()->json(['success' => true, 'data' => $this->messageData($m->fresh(), CurrentTenant::get()->timezone ?: config('app.timezone'))], 201);
     }
 
-    protected function messageData(\App\Models\OutgoingMessage $m, string $tz): array
+    protected function messageData(\App\Models\OutgoingMessage $m, string $tz, bool $showBody = true): array
     {
+        // Message text often carries amounts and balances: only people with "View payment" get it.
         return [
             'id' => $m->id, 'purpose' => $m->purpose,
             'label' => $m->purpose === 'custom' ? 'Message' : (\App\Services\Messaging\CustomerUpdates::EVENTS[$m->purpose][0] ?? ucfirst(str_replace('_', ' ', $m->purpose))),
-            'body' => $m->body, 'status' => $m->status, 'result' => $m->result, 'by' => $m->creator?->name,
+            'body' => $showBody ? $m->body : null, 'body_hidden' => ! $showBody, 'status' => $m->status, 'result' => $m->result, 'by' => $m->creator?->name,
             'at' => $m->created_at->copy()->timezone($tz)->toIso8601String(),
         ];
     }
@@ -357,8 +358,8 @@ class OrderController extends Controller
             ])->values(),
         ];
         $updates = app(\App\Services\Messaging\CustomerUpdates::class);
-        $out['messages'] = $updates->forOrder($o)->map(fn ($m) => $this->messageData($m, $tz))->values();
-        if ($o->status !== 'draft' && $request->user()->can('Update order')) {
+        $out['messages'] = $updates->forOrder($o)->map(fn ($m) => $this->messageData($m, $tz, $money))->values();
+        if ($money && $o->status !== 'draft' && $request->user()->can('Update order')) {
             $out['message_drafts'] = collect(['order_ready', 'balance_reminder', 'order_confirmed'])
                 ->map(fn ($e) => ['key' => $e, 'label' => \App\Services\Messaging\CustomerUpdates::EVENTS[$e][0], 'text' => $updates->draftFor($o, $e)])->values();
         }

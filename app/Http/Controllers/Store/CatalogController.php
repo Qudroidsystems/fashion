@@ -68,6 +68,9 @@ class CatalogController extends Controller
             'canCost'    => $request->user()->can('View costing'),
             'shopUrl'    => app(\App\Services\Store\StoreSettings::class)->url($tenant, 'product/' . $product->slug),
             'max'        => self::MAX_IMAGES,
+            'tenant'     => $tenant,
+            'waiting'    => \App\Models\StockAlert::waiting()->where('product_id', $product->id)->with('variant')->oldest()->limit(100)->get(),
+            'waitingCounts' => \App\Services\Store\StockAlerts::waitingCounts($product->variants->pluck('id')),
         ]);
     }
 
@@ -165,35 +168,14 @@ class CatalogController extends Controller
             'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
             'colour'   => 'nullable|string|max:40',
         ], ['images.*.max' => 'Each picture must be 5 MB or smaller.', 'images.*.image' => 'Only pictures (JPG, PNG or WebP) can be uploaded.']);
-        $have = $product->images()->count();
-        if ($have + count($request->file('images')) > self::MAX_IMAGES) {
-            return back()->withErrors(['images' => 'A product can have up to ' . self::MAX_IMAGES . ' pictures. Remove some first.']);
-        }
-        $tenant = CurrentTenant::require();
-        $n = $have;
-        foreach ($request->file('images') as $file) {
-            $path = $file->storeAs('tenants/' . $tenant->public_id . '/products/' . $product->public_id,
-                Str::lower(Str::random(10)) . '.' . $file->extension(), 'public');
-            $product->images()->create(['path' => $path, 'alt' => $product->name, 'colour' => $request->input('colour') ?: null, 'sort_order' => $n++]);
-        }
-        // The first picture also becomes the product's picture (till, catalogue, order lines).
-        if (! $product->image_path && ($first = $product->images()->first())) {
-            $product->update(['image_path' => $first->path]);
-        }
-        AuditLogger::log('product.images_added', $product, after: ['count' => $n - $have]);
+        $added = app(\App\Services\Store\StoreProductService::class)->addImages($product, $request->file('images'), $request->input('colour'));
 
-        return back()->with('success', ($n - $have) . ' picture(s) added.');
+        return back()->with('success', $added . ' picture(s) added.');
     }
 
     public function sortImages(Request $request, Product $product): JsonResponse|RedirectResponse
     {
-        $ids = array_map('intval', (array) $request->input('order', []));
-        foreach ($ids as $i => $id) {
-            $product->images()->whereKey($id)->update(['sort_order' => $i]);
-        }
-        if ($first = $product->images()->first()) {
-            $product->update(['image_path' => $first->path]);
-        }
+        app(\App\Services\Store\StoreProductService::class)->sortImages($product, (array) $request->input('order', []));
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Order saved.');
     }
@@ -204,9 +186,7 @@ class CatalogController extends Controller
         $data = $request->validate(['alt' => 'nullable|string|max:150', 'colour' => 'nullable|string|max:40', 'cover' => 'nullable|boolean']);
         $image->update(['alt' => $data['alt'] ?? $image->alt, 'colour' => $data['colour'] ?? null]);
         if ($request->boolean('cover')) {
-            $product->images()->where('id', '!=', $image->id)->increment('sort_order');
-            $image->update(['sort_order' => 0]);
-            $product->update(['image_path' => $image->path]);
+            app(\App\Services\Store\StoreProductService::class)->makeCover($product, $image);
         }
 
         return back()->with('success', 'Picture updated.');
@@ -214,16 +194,7 @@ class CatalogController extends Controller
 
     public function deleteImage(Product $product, ProductImage $image): RedirectResponse
     {
-        abort_unless($image->product_id === $product->id, 404);
-        $wasCover = $product->image_path === $image->path;
-        $path = $image->path;
-        $image->delete();
-        if ($wasCover) {
-            $product->update(['image_path' => $product->images()->first()?->path]);
-        }
-        if (! ProductImage::where('path', $path)->exists() && $product->fresh()->image_path !== $path) {
-            Storage::disk('public')->delete($path);
-        }
+        app(\App\Services\Store\StoreProductService::class)->removeImage($product, $image);
 
         return back()->with('success', 'Picture removed.');
     }

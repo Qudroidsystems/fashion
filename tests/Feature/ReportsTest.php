@@ -157,21 +157,6 @@ it('exports what is on screen as CSV, Excel and PDF, and logs it', function () {
     expect(CurrentTenant::run($this->house, fn () => AuditLog::where('action', 'report.exported')->count()))->toBe(3);
 });
 
-it('follows the plan: full reports from Pro, spreadsheets with exports, PDF on every plan', function () {
-    onPlan($this->house, 'basic');
-    $this->actingAs($this->owner);
-    $this->get('/reports')->assertOk()->assertSee('Upgrade');
-    $this->get('/reports/profit')->assertOk()->assertSee('This report is not in your plan yet')->assertDontSee('How these figures are worked out');
-    $this->get('/reports/profit/export/pdf')->assertForbidden();
-    $this->get('/reports/sales')->assertOk()->assertSee('How these figures are worked out');
-    $this->get('/reports/sales/export/pdf')->assertOk();
-    $this->from('/reports/sales')->get('/reports/sales/export/csv')->assertRedirect('/reports/sales')->assertSessionHas('warning');
-
-    onPlan($this->house, 'pro');
-    $this->get('/reports/profit')->assertOk()->assertSee('How these figures are worked out');
-    $this->get('/reports/sales/export/xlsx')->assertOk();
-});
-
 it('serves the same reports over the API', function () {
     bookedOrder($this, 40000, paid: 15000);
     \Laravel\Sanctum\Sanctum::actingAs($this->owner);
@@ -182,8 +167,6 @@ it('serves the same reports over the API', function () {
         ->assertJsonPath('filters.period', 'today');
     $this->getJson('/api/v1/reports/stock-valuation')->assertOk()->assertJsonPath('report.key', 'stock');
 
-    onPlan($this->house, 'basic');
-    $this->getJson('/api/v1/reports/profit')->assertStatus(402)->assertJsonPath('feature', 'reports_full');
 
     $tailor = addStaff($this->house, 'Tailor');
     \Laravel\Sanctum\Sanctum::actingAs($tailor);
@@ -212,8 +195,6 @@ it('keeps expenses honest: same-day corrections only, void with a reason, never 
 
     $this->get('/expenses')->assertOk()->assertSee('Voided: Wrong house');
     $this->actingAs(addStaff($this->house, 'Tailor'))->get('/expenses')->assertForbidden();
-    [, $other] = makeHouse('Other');
-    $this->actingAs($other)->post("/expenses/{$e->public_id}/void", ['reason' => 'x'])->assertNotFound();
 });
 
 it('sends a Monday summary of last week once, to the owner and finance staff only', function () {

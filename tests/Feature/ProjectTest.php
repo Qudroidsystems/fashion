@@ -271,9 +271,6 @@ it('runs a project from the screens, and keeps roles and houses apart', function
     $this->actingAs($manager)->post("/projects/{$p->public_id}/milestones/{$ms->id}/publish")->assertRedirect();
     expect($ms->fresh()->isPublished())->toBeTrue();
 
-    [, $otherOwner] = makeHouse('Other');
-    $this->actingAs($otherOwner)->get("/projects/{$p->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->post("/projects/{$p->public_id}/participants", ['name' => 'Spy', 'pays' => 'client'])->assertNotFound();
 });
 
 it('exposes projects to the apps over the API, with a public tracking endpoint', function () {

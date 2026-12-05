@@ -48,6 +48,7 @@ class DashboardFigures
             'production' => $u->can('View production') ? $this->production() : null,
             'stock'      => $u->can('View inventory') && $ent->has($tenant, 'inventory') ? $this->stock() : null,
             'follow_ups' => $u->can('View customer') ? $this->followUps() : null,
+            'online'     => $u->can('View online orders') && $ent->has($tenant, 'online_store') ? $this->online() : null,
             'branch'     => $this->branch ? Branch::whereKey($this->branch)->value('name') : null,
         ], fn ($v) => $v !== null);
     }
@@ -157,6 +158,27 @@ class DashboardFigures
         usort($low, fn ($a, $b) => $a['available'] <=> $b['available']);
 
         return ['low' => count($low), 'out' => count(array_filter($low, fn ($l) => $l['out'])), 'items' => array_slice($low, 0, 6)];
+    }
+
+    /** Online store: what needs someone now, and today's orders (shop website and WhatsApp/phone orders reps took). */
+    public function online(): array
+    {
+        $live = fn () => \App\Models\ShopOrder::query()->whereNotIn('status', ['cancelled', 'pending_payment']);
+        $today = $this->now->startOfDay()->utc();
+        $todayQ = $live()->where('created_at', '>=', $today);
+        $waiting = \App\Models\ShopOrder::query()->where('status', '!=', 'cancelled')
+            ->where(fn ($w) => $w->where('status', 'awaiting_confirmation')->orWhere('payment_status', 'pending')->orWhereIn('status', ['confirmed', 'processing']))
+            ->oldest('id')->limit(6)->get(['id', 'public_id', 'number', 'first_name', 'last_name', 'status', 'payment_status', 'payment_method', 'source', 'total', 'created_at']);
+
+        return [
+            'to_confirm'  => \App\Models\ShopOrder::where('status', 'awaiting_confirmation')->count(),
+            'receipts'    => \App\Models\ShopOrder::where('payment_status', 'pending')->where('status', '!=', 'cancelled')->count(),
+            'to_send'     => \App\Models\ShopOrder::whereIn('status', ['confirmed', 'processing'])->count(),
+            'today'       => (clone $todayQ)->count(),
+            'today_total' => round((float) (clone $todayQ)->sum('total'), 2),
+            'week_total'  => round((float) $live()->where('created_at', '>=', $this->now->subDays(6)->startOfDay()->utc())->sum('total'), 2),
+            'waiting'     => $waiting,
+        ];
     }
 
     protected function followUps(): array

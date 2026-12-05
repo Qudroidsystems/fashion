@@ -6,7 +6,7 @@
 | super admin at /platform/plans. The values here are the platform's own settings.
 */
 return [
-    'enabled' => env('BILLING_ENABLED', true),
+    'enabled' => false,   // no subscription plans in the single-house edition
 
     // New houses start with a trial of this plan, then fall back to the free plan unless they pay.
     'trial_plan' => env('BILLING_TRIAL_PLAN', 'pro'),
@@ -46,7 +46,7 @@ return [
         'export'            => ['customers.export'],
         'website'           => ['website.edit', 'website.update', 'site-enquiries.*'],
         'custom_domain'     => ['website.domain-check'],
-        'online_store'      => ['store.*'],
+        'online_store'      => ['store.*', 'api.v1.store.*'],
     ],
     'block_reads' => ['export'],
 ];

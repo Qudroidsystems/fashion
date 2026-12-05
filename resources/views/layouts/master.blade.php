@@ -500,7 +500,6 @@
 
                 <div class="d-flex align-items-center gap-1">
                     <!-- Fashion house switcher (multi-tenant mode, users in more than one house) -->
-                    @include('layouts.partials.tenant-switcher')
 
                     <!-- Notifications bell -->
                     @if($currentTenant)
@@ -591,7 +590,6 @@
         <div role="status" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1080;max-width:min(720px,calc(100% - 32px));background:#1B2559;color:#fff;border-radius:14px;padding:12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:.9rem">
             <i class="ri-lock-line fs-5" style="color:#F2A93B"></i>
             <span>Read-only. {{ $planLock['message'] }}</span>
-            @can('Manage tenant settings')<a href="{{ route('billing.index') }}" class="btn btn-sm text-nowrap" style="background:#F2A93B;color:#121735;font-weight:600">See plans</a>@endcan
         </div>
     @endisset
 
@@ -1071,9 +1069,6 @@
         {title:'Branches & Locations',   url:'{{ route("settings.branches.index") }}', icon:'mdi-store-marker',   category:'Settings',         keywords:['branch','shop','warehouse','location','pos','production room']},
         @endcanany
         {title:'Notifications',          url:'{{ route("notifications.index") }}',     icon:'mdi-bell',           category:'My Account',       keywords:['alerts','messages','notifications']},
-        @endif
-        @if(auth()->user()->is_platform_admin && config('tenancy.mode') !== 'single')
-        {title:'Fashion Houses',         url:'{{ route("platform.tenants.index") }}',  icon:'mdi-domain',         category:'Platform',         keywords:['tenant','saas','subscription','house','onboard']},
         @endif
         {title:'Account Settings',       url:'{{ route("profile.settings") }}',        icon:'mdi-cog',            category:'My Account',       keywords:['profile','settings','photo','avatar']},
         {title:'Change Password',        url:'{{ route("profile.settings", ["tab" => "security"]) }}', icon:'mdi-lock-reset', category:'My Account', keywords:['password','security','email']},

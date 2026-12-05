@@ -73,7 +73,8 @@
                                     <td class="small js-margin">{{ $v->cost_price && $v->price > 0 ? round(((float) $v->price - (float) $v->cost_price) / (float) $v->price * 100) . '%' : '—' }}</td>
                                 @endif
                                 <td>@if($v->colour)<input type="color" name="variants[{{ $v->id }}][colour_hex]" value="{{ $v->colour_hex ?: \App\Services\Store\StoreCatalog::guessHex($v->colour) }}" class="form-control form-control-color form-control-sm" title="{{ $v->colour }}">@else<span class="text-muted">—</span>@endif</td>
-                                <td><span class="status-pill {{ $left === null ? 'st-muted' : ($left <= 0 ? 'st-danger' : 'st-success') }}">{{ $left === null ? 'not tracked' : $left }}</span></td>
+                                <td class="text-nowrap"><span class="status-pill {{ $left === null ? 'st-muted' : ($left <= 0 ? 'st-danger' : 'st-success') }}">{{ $left === null ? 'not tracked' : $left }}</span>
+                                    @if($n = $waitingCounts[$v->id] ?? 0)<a href="#waiting" class="small d-block text-warning" title="Shoppers waiting for this size">{{ $n }} waiting</a>@endif</td>
                                 <td><input type="hidden" name="variants[{{ $v->id }}][is_active]" value="0"><input type="checkbox" name="variants[{{ $v->id }}][is_active]" value="1" @checked($v->is_active)></td>
                             </tr>
                         @endforeach
@@ -81,6 +82,26 @@
                     </table></div>
                     <p class="small text-muted p-3 mb-0">Stock is counted at the shop’s branch (Online store › Settings). Receive stock in Inventory.</p>
                 </x-cb.card>
+
+                @if($waiting->isNotEmpty())
+                <x-cb.card title="Shoppers waiting for a sold-out size" icon="ri-notification-badge-line" :count="$waiting->count()" :flush="true" class="mt-3" id="waiting">
+                    <div class="table-responsive"><table class="table align-middle mb-0 table-sm">
+                        <thead class="table-light"><tr><th>Size / colour</th><th>Shopper</th><th>Asked</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach($waiting as $w)
+                            @php $wa = $w->phone ? \App\Services\Store\WhatsApp::link(\App\Services\Store\WhatsApp::normalize($w->phone, $tenant), 'Hello' . ($w->name ? ' ' . $w->name : '') . ', ' . $product->name . ' (' . $w->variant?->label . ') is back at ' . $tenant->name . ': ' . $shopUrl) : null; @endphp
+                            <tr>
+                                <td class="text-nowrap">{{ $w->variant?->label }}</td>
+                                <td>{{ $w->name ?: '—' }} <span class="text-muted small">· {{ $w->email }}@if($w->phone) · {{ $w->phone }}@endif</span></td>
+                                <td class="small text-muted text-nowrap">{{ $w->created_at->timezone($tenant->timezone ?: config('app.timezone'))->format('j M') }}</td>
+                                <td class="text-end">@if($wa)<a href="{{ $wa }}" target="_blank" rel="noopener" class="action-btn"><i class="ri-whatsapp-line"></i></a>@endif</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table></div>
+                    <p class="small text-muted p-3 mb-0">Each shopper gets one e-mail automatically within 15 minutes of the size being back in stock at the shop’s branch.</p>
+                </x-cb.card>
+                @endif
 
                 <x-cb.card title="In the shop" icon="ri-store-3-line" class="mt-3">
                     <div class="row g-3">

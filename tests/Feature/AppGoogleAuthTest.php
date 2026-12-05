@@ -25,28 +25,6 @@ function fakeGoogleToken(array $claims): void
     }
 }
 
-it('signs up a new person with Google from the app, then creates their house', function () {
-    fakeGoogleToken(['sub' => '555', 'email' => 'Ngozi@Gmail.com', 'name' => 'Ngozi Eze', 'aud' => 'ios.apps.googleusercontent.com']);
-
-    $res = $this->postJson('/api/v1/auth/google', ['id_token' => 'eyJ.fake', 'device_name' => 'iPhone'])
-        ->assertOk()
-        ->assertJsonPath('data.created', true)
-        ->assertJsonPath('data.needs_onboarding', true);
-    $token = $res->json('data.token');
-    expect(User::where('email', 'ngozi@gmail.com')->value('google_id'))->toBe('555');
-
-    $this->withToken($token)->getJson('/api/v1/auth/onboarding')->assertOk()->assertJsonPath('data.needs_house', true);
-    $this->withToken($token)->postJson('/api/v1/auth/onboarding', [
-        'name' => 'Ngozi Eze', 'business_name' => 'Ngozi Atelier', 'phone_number' => '08035550000',
-        'currency_code' => 'NGN', 'timezone' => 'Africa/Lagos',
-    ])->assertCreated()->assertJsonPath('data.tenant.name', 'Ngozi Atelier');
-
-    expect(Tenant::where('name', 'Ngozi Atelier')->exists())->toBeTrue();
-    $this->withToken($token)->postJson('/api/v1/auth/onboarding', [
-        'name' => 'Ngozi Eze', 'business_name' => 'Second', 'phone_number' => '0803', 'currency_code' => 'NGN', 'timezone' => 'Africa/Lagos',
-    ])->assertStatus(409);
-});
-
 it('links an existing account by verified e-mail and refuses bad tokens', function () {
     [, $owner] = makeHouse('Google House');
 

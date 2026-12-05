@@ -14,7 +14,7 @@
         $doneCount = collect($checklist)->where('done', true)->count();
         $setupDone = $doneCount === count($checklist);
         $m = $figures['money'] ?? null; $o = $figures['orders'] ?? null; $p = $figures['production'] ?? null;
-        $s = $figures['stock'] ?? null; $fu = $figures['follow_ups'] ?? null;
+        $s = $figures['stock'] ?? null; $fu = $figures['follow_ups'] ?? null; $on = $figures['online'] ?? null;
         $u = auth()->user();
     @endphp
 
@@ -96,6 +96,37 @@
             <x-cb.card title="Money collected — last 14 days" icon="ri-line-chart-line" class="mb-3">
                 <x-slot:tools>@can('View reports')<a href="{{ route('reports.show', ['sales', 'period' => 'last_30']) }}" class="action-btn">Sales report</a>@endcan</x-slot:tools>
                 <div id="dashMoney" style="min-height:240px"></div>
+            </x-cb.card>
+            @endif
+
+            @if($on)
+            <x-cb.card title="Online store" icon="ri-global-line" :count="$on['to_confirm'] + $on['receipts'] + $on['to_send']" :flush="true" class="mb-3">
+                <x-slot:tools>
+                    @can('Manage online orders')<a href="{{ route('store.orders.create') }}" class="action-btn"><i class="ri-whatsapp-line me-1"></i>Take an order</a>@endcan
+                    <a href="{{ route('store.dashboard') }}" class="action-btn">Store</a>
+                </x-slot:tools>
+                <div class="pipe p-3 pb-2">
+                    <a href="{{ route('store.orders.index', ['tab' => 'confirm']) }}"><div class="n {{ $on['to_confirm'] ? 'text-warning' : '' }}">{{ $on['to_confirm'] }}</div><div class="l">To confirm</div></a>
+                    <a href="{{ route('store.orders.index', ['tab' => 'payments']) }}"><div class="n {{ $on['receipts'] ? 'text-warning' : '' }}">{{ $on['receipts'] }}</div><div class="l">Receipts to check</div></a>
+                    <a href="{{ route('store.orders.index', ['tab' => 'fulfil']) }}"><div class="n">{{ $on['to_send'] }}</div><div class="l">To pack &amp; send</div></a>
+                    <a href="{{ route('store.orders.index', ['tab' => 'all']) }}"><div class="n">{{ $on['today'] }}</div><div class="l">Today · {{ Money::format($on['today_total']) }}</div></a>
+                </div>
+                @if($on['waiting']->isNotEmpty())
+                    <ul class="list-unstyled mb-0 dash-list border-top">
+                        @foreach($on['waiting'] as $w)
+                            <li>
+                                <div class="flex-grow-1 text-truncate">
+                                    <a href="{{ route('store.orders.show', $w->public_id) }}" class="fw-semibold">{{ $w->number }}</a>
+                                    <span class="text-muted">· {{ trim($w->first_name . ' ' . $w->last_name) }}@if($w->source && $w->source !== 'web') · {{ \App\Services\Reports\Definitions\OnlineStoreReport::SOURCES[$w->source] ?? ucfirst($w->source) }}@endif</span>
+                                </div>
+                                @if($w->payment_status === 'pending')<span class="status-pill st-warning">Receipt to check</span>@else<span class="status-pill {{ $w->status_pill }}">{{ $w->status_label }}</span>@endif
+                                <span class="small text-nowrap text-muted" style="min-width:86px;text-align:right">{{ Money::format($w->total) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <div class="small text-muted px-3 pb-3">Nothing waiting. {{ Money::format($on['week_total']) }} in online orders over the last 7 days.</div>
+                @endif
             </x-cb.card>
             @endif
 

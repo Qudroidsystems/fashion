@@ -200,7 +200,7 @@
                                     <div class="tf-collapse-content">
                                         @if(! empty($site['hours']))<p class="text-caption-1" style="white-space:pre-line">{{ $site['hours'] }}</p>@endif
                                         @if($shopOpen)
-                                            <p class="text-caption-1 mt-3">Secure checkout. Pay by card or bank transfer{{ ! empty($shop['methods']['whatsapp']) ? ', or order on WhatsApp' : '' }}.</p>
+                                            @if(! empty($payWays))<p class="text-caption-1 mt-3">Secure checkout: {{ $payWays }}.</p>@endif
                                         @endif
                                     </div>
                                 </div>

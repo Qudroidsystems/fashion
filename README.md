@@ -106,6 +106,12 @@ Then, as the owner: **Settings › Website** (switch on) → **Online Store › 
 
 **Back office** (sidebar *Online Store*): overview (sales today/month, to confirm, receipts to check, best sellers, low stock), online orders with tabs, **Take a WhatsApp order**, products & pictures (up to 12 pictures each, drag to reorder, colour-tagged, prices, “was” prices, cost and margin with *View costing*, swatch colours, SEO, featured, badges), coupons (percent / amount / free delivery, limits, dates), delivery zones by state, homepage banners, review moderation, shoppers, shop settings.
 
+**Back in stock**: on a sold-out size or colour the product page offers *Tell me* — the shopper leaves an e-mail (signed-in shoppers have it filled in). `fhmp:stock-alerts` (every 15 minutes) e-mails each one once when that size is available again at the shop's branch, with a link to stop the e-mails. *Products & pictures › product* shows how many are waiting per size and who (WhatsApp button when they left a number).
+
+**Dashboard**: people with *View online orders* see an *Online store* card on the house dashboard — to confirm, receipts to check, to pack & send, today's orders and value, and the oldest orders waiting.
+
+**Report**: *Reports › Online store* (needs *View online orders* and *View financial reports*) — value of orders placed, paid, average order, share of card checkouts completed, website vs staff-taken orders over time, by payment method, by source (website, WhatsApp, phone, Instagram…), best sellers, discount codes used and cancellation reasons.
+
 **Permissions** (group *Online Store*): View online orders · Manage online orders · Confirm online payment · Manage store products · Manage online store · Moderate reviews. Defaults: Owner and Manager all; new **Online Sales Rep** role (orders, payments, customers); Cashier/Accountant view + confirm payments; Storekeeper view + manage orders. **Plan feature**: `online_store` (Basic and up by default).
 
 ## Subscriptions (multi-house mode)
@@ -119,6 +125,18 @@ Four starting plans — **Free** (20 customers, 2 staff, 1 branch), **Basic** (1
 - **Renewals** (`php artisan fhmp:billing`, hourly — needs the scheduler): charges the saved card; if it fails the house keeps its plan for `BILLING_GRACE_DAYS` (7), is retried daily and the owner is e-mailed, then it moves to Free. Owners are also warned 3 days before a trial ends.
 - Paystack webhook for the platform account: `{APP_URL}/webhooks/billing/paystack` (signature-checked, replay-safe).
 - Single-house mode (`TENANCY_MODE=single`) or `BILLING_ENABLED=false`: no plans, no limits.
+
+## Push notifications (staff app)
+
+Every in-app notification (the bell) is also pushed to the person's phones through Firebase Cloud Messaging, after the page responds. The push carries the screen to open (`type` + `id`, as in `/api/v1/notifications`) and the house's slug.
+
+1. Firebase › Project settings › Service accounts › *Generate new private key*.
+2. Save it as `storage/app/fcm-service-account.json` (not in git), or set `FCM_CREDENTIALS` to its path (or to the JSON itself).
+3. `.env`: `FCM_ENABLED=true` (`FCM_PROJECT_ID` is optional — read from the key). Then `php artisan migrate` (`device_tokens`) and `php artisan config:clear`.
+
+**Each person chooses** (Profile settings › Notifications on the website, or Account › *Choose alerts & quiet hours* in the app), per house, which kinds of alert reach their phone — online orders, enquiries, workroom, orders at risk, fittings & appointments, projects, stock, subscription & summaries — and quiet hours in the house's time zone (e.g. 22:00–07:00). The bell always keeps everything; only the phone push is skipped. The page also lists their phones, with *Remove* for an old or lost one. API: `GET/PATCH /api/v1/notification-settings` (`push.{topic}`, `quiet.enabled/from/to`; PATCH changes only what is sent).
+
+Phones that uninstalled the app are forgotten automatically; a Firebase outage never affects the page. The app's own Firebase set-up is in its README.
 
 ## Sign in with Google
 
@@ -202,8 +220,14 @@ LANDING_CONTACT_PHONE=
 | GET  | `/api/v1/dashboard` | staff-app home: money (collected today/month, 14-day chart, owed, deposits, earned), orders (open, due this week, late, pipeline, due soon), my work, fittings today, workroom load, low stock, my follow-ups — same permissions, plan and branch limits as the web dashboard |
 | GET  | `/api/v1/staff` | people in the house (id, name, job title, roles) for assigning fittings and work |
 | GET  | `/api/v1/fittings` | `from`, `to` (house dates, max 62 days), optional `status` (comma list); moved/cancelled ones hidden by default. `POST /fittings` also takes `reschedule` = a booked fitting's id to move it |
-| GET/POST | `/api/v1/notifications` · `/notifications/{id}/read` · `/notifications/read-all` | the current house's bell; `meta.unread`; each item has a `target` (`order` / `customer` / `task` / `item` + id) when its link points at one |
+| GET/POST | `/api/v1/notifications` · `/notifications/{id}/read` · `/notifications/read-all` | the current house's bell; `meta.unread`; each item has a `target` (`order` / `shop_order` / `customer` / `task` / `item` + id) when its link points at one |
+| POST | `/api/v1/devices` (`token`, `platform`, `device_name`, `app_version`) · `/devices/remove` (`token`) · `/devices/test` | the staff app registers its push token after sign-in (no house needed) and removes it on sign-out; answers `push: true/false`; `test` pushes a test message to the person's phones (`phones`, `sent`) |
 | GET  | `/api/v1/quotations/{id}` | one quotation with its lines |
+| GET  | `/api/v1/store/summary` · `/store/meta` · `/store/variants?q=` / `?code=` | online store: counts per list and shop open?; choices for taking an order; sizes/colours with price, barcode and free stock (`code` = exact barcode or SKU, for scanning) |
+| GET/POST | `/api/v1/store/orders` (`tab`, `q`) · GET `/store/orders/{id}` | online and WhatsApp orders; POST takes an order (`Idempotency-Key`); detail has items, money, delivery, receipt, history, `next_statuses`, `can`, and the WhatsApp message/link for the customer |
+| POST | `/api/v1/store/orders/{id}/accept` · `/revise` · `/payments` · `/reject-proof` · `/advance` · `/cancel` · `/notes` | same rules and permissions as Online Store on the web |
+| GET/PATCH | `/api/v1/store/products` (`show` = all/shop/hidden/no_pictures) · `/store/products/{id}` | shop photos and prices; PATCH `show_in_catalogue`, `is_featured`, `badge`, `variants[]` (`price`, `compare_at_price`, `cost_price` with *View costing*, `is_active`) |
+| POST/DELETE | `/api/v1/store/products/{id}/images` (multipart `images[]`) · `/images/sort` · `/images/{image}/cover` · DELETE `/images/{image}` | product photos from the phone |
 
 `GET /api/v1/orders/{id}` also returns `next_statuses`, `can_cancel`, `risk_level`, `risk_reasons`, notes, `fittings` and (with *View payment*) `invoices` and `payments`. `GET /api/v1/tenants/current` returns `lookups` (payment methods, handover confirmations, alteration parties and cost treatments, project and item types, order status labels and transitions) so the app never guesses the server's codes. Measurement values carry their `label`. The staff app lives in the Flutter project `fhmp_staff`.
 

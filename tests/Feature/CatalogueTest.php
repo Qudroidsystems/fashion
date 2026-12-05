@@ -156,21 +156,6 @@ it('creates ready-made products with variants, SKUs and barcodes', function () {
     $this->actingAs($this->owner)->getJson('/products/lookup?code=' . $vars[0]->barcode)->assertOk()->assertJsonPath('variant.sku', 'PRD-00001-M-BLUE');
 });
 
-it('keeps catalogue data inside its house', function () {
-    $this->actingAs($this->owner)->post('/styles', stylePayload($this, ['images' => []]));
-    $style = FashionStyle::withoutGlobalScopes()->first();
-    [$other, $otherOwner] = makeHouse('Other');
-
-    $this->actingAs($otherOwner)->get("/styles/{$style->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->get('/styles')->assertOk()->assertDontSee('Mermaid');
-    // Can't link another house's category or template.
-    $this->actingAs($otherOwner)->post('/styles', stylePayload($this, ['images' => []]))->assertSessionHasErrors('category_id');
-
-    $this->actingAs($this->owner)->post('/products', ['name' => 'Cap', 'variants' => [['price' => '5000', 'sku' => 'CAP-1']]]);
-    $this->actingAs($otherOwner)->post('/products', ['name' => 'Cap', 'variants' => [['price' => '5000', 'sku' => 'CAP-1']]])->assertSessionHasNoErrors();
-    expect(ProductVariant::withoutGlobalScopes()->where('sku', 'CAP-1')->count())->toBe(2);
-});
-
 it('exposes styles, products and the customer catalogue over the API', function () {
     Sanctum::actingAs($this->owner);
 

@@ -15,6 +15,7 @@ class ReportRegistry
         Definitions\ExpensesReport::class,
         Definitions\OrdersReport::class,
         Definitions\ItemsReport::class,
+        Definitions\OnlineStoreReport::class,
         Definitions\StockReport::class,
         Definitions\ProductionReport::class,
         Definitions\StaffReport::class,

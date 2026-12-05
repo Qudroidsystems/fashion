@@ -22,7 +22,7 @@ class WebsiteController extends Controller
 {
     public function __construct(protected SiteService $sites, protected Entitlements $entitlements)
     {
-        $this->middleware('permission:Manage tenant settings', ['only' => ['edit', 'update', 'checkDomain']]);
+        $this->middleware('permission:Manage tenant settings', ['only' => ['edit', 'update']]);
         $this->middleware('permission:View customer', ['only' => ['enquiries', 'updateEnquiry']]);
         $this->middleware('permission:Create customer', ['only' => ['convert']]);
     }
@@ -51,8 +51,6 @@ class WebsiteController extends Controller
         abort_unless($this->entitlements->has($tenant, 'website'), 403, $this->entitlements->upgradeMessage($tenant, 'website'));
         $data = $request->validate([
             'enabled'      => 'nullable|boolean',
-            'slug'         => ['required', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9][a-z0-9-]*[a-z0-9]$/', Rule::notIn(config('sites.reserved', [])),
-                Rule::unique('tenants', 'slug')->ignore($tenant->id)],
             'headline'     => 'nullable|string|max:120',
             'tagline'      => 'nullable|string|max:200',
             'about'        => 'nullable|string|max:3000',
@@ -66,13 +64,10 @@ class WebsiteController extends Controller
             'featured.*'   => 'integer',
             'hero'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'remove_hero'  => 'nullable|boolean',
-            'domain'       => ['nullable', 'string', 'max:190', 'regex:/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i', Rule::unique('tenants', 'domain')->ignore($tenant->id)],
-        ], [
-            'slug.regex' => 'Use lower-case letters, numbers and dashes only, e.g. adunni-couture.',
-            'slug.not_in' => 'That address is reserved. Please choose another.',
-            'domain.regex' => 'Enter a domain like adunnicouture.com (no https:// or slashes).',
         ]);
-        $before = ['slug' => $tenant->slug, 'domain' => $tenant->domain, 'website' => $tenant->setting('website')];
+        // Single-house edition: the site lives at the root of this installation, so there is no address or domain to choose
+        // (the house's slug is how the installation finds its house — it must not change).
+        $before = ['website' => $tenant->setting('website')];
 
         $site = (array) $tenant->setting('website', []);
         if ($request->boolean('remove_hero') && ! empty($site['hero_path'])) {
@@ -92,23 +87,11 @@ class WebsiteController extends Controller
         $site['show_prices'] = $request->boolean('show_prices');
         $site['featured_style_ids'] = FashionStyle::inCatalogue()->whereIn('id', $data['featured'] ?? [])->pluck('id')->all();
 
-        $domain = $this->entitlements->has($tenant, 'custom_domain') && ! empty($data['domain']) ? strtolower(preg_replace('/^www\./i', '', $data['domain'])) : null;
-        $tenant->fill(['slug' => $data['slug'], 'settings' => array_merge($tenant->settings ?? [], ['website' => $site])]);
-        if ($domain !== $tenant->domain) {
-            $tenant->domain = $domain;
-            $tenant->domain_verified_at = null;
-        }
+        $tenant->fill(['settings' => array_merge($tenant->settings ?? [], ['website' => $site])]);
         $tenant->save();
-        AuditLogger::log('website.updated', $tenant, $before, ['slug' => $tenant->slug, 'domain' => $tenant->domain, 'enabled' => $site['enabled']]);
+        AuditLogger::log('website.updated', $tenant, $before, ['enabled' => $site['enabled']]);
 
         return back()->with('success', $site['enabled'] ? 'Website saved and live.' : 'Website saved. Switch it on when you are ready.');
-    }
-
-    public function checkDomain(): RedirectResponse
-    {
-        [$ok, $message] = $this->sites->checkDns(CurrentTenant::require());
-
-        return back()->with($ok ? 'success' : 'warning', $message);
     }
 
     /* ------------------------------ enquiries ------------------------------ */

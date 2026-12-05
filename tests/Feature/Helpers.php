@@ -14,6 +14,11 @@ function makeHouse(string $name = 'House A', array $attrs = []): array
     $tenant = app(TenantProvisioner::class)->create(['name' => $name, 'status' => 'active'] + $attrs, $owner);
     CurrentTenant::context()->clear();
 
+    // Single-house edition: the first house a test creates is the installation's fashion house.
+    if (Tenant::count() === 1) {
+        config(['tenancy.default_tenant' => $tenant->slug]);
+    }
+
     // Test houses get the top plan, so module tests aren't affected by plan limits;
     // BillingTest sets plans explicitly with onPlan().
     onPlan($tenant, \App\Models\Plan::ordered()->get()->last()?->code);

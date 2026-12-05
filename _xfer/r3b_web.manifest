@@ -1,0 +1,4 @@
+app/Http/Controllers/Api/V1/DeviceController.php|8c89fa76962469c4bd8fc1ae59335f85|7af49dfbd4aaf57eeeaf37f8057fe839
+routes/api.php|8d1a455ceb395cd9cb1d367e6b8c3dac|934fd6f6d61b76c6c1dfdcb17c0c4b88
+tests/Feature/PushNotificationTest.php|fb54a85e028eab418b72796dad9cf512|c6d5859602f5ab6af069df1530dd27d7
+README.md|ff39661c36cca44612a46fae48bdd3bd|118810d79487e01bf4c3509b67969a93

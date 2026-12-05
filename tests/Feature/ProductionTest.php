@@ -292,8 +292,6 @@ it('renders the board, task, fittings, setup and order screens, and keeps houses
 
     // Cashier has no production access; another house can't see the task.
     $this->actingAs(addStaff($this->house, 'Cashier'))->get('/production')->assertForbidden();
-    [, $otherOwner] = makeHouse('Other');
-    $this->actingAs($otherOwner)->get("/production/tasks/{$cut->public_id}")->assertNotFound();
 });
 
 it('runs production from the staff app over the API', function () {

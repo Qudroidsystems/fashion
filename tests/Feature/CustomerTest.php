@@ -33,17 +33,6 @@ it('creates a customer with an automatic number, tags and consent', function () 
     $this->actingAs($this->owner)->get('/customers')->assertOk()->assertSee('Ngozi Eze');
 });
 
-it('numbers customers per house independently', function () {
-    [$other, $otherOwner] = makeHouse('Other');
-
-    $this->actingAs($this->owner)->post('/customers', customerPayload());
-    $this->actingAs($this->owner)->post('/customers', customerPayload(['first_name' => 'Ada', 'phone' => '0811111111', 'email' => 'ada@x.com', 'last_name' => 'Obi']));
-    $this->actingAs($otherOwner)->post('/customers', customerPayload());
-
-    expect(Customer::withoutGlobalScopes()->where('tenant_id', $this->house->id)->orderBy('id')->pluck('customer_number')->all())->toBe(['CUS-00001', 'CUS-00002'])
-        ->and(Customer::withoutGlobalScopes()->where('tenant_id', $other->id)->value('customer_number'))->toBe('CUS-00001');
-});
-
 it('warns about a possible duplicate and allows saving anyway', function () {
     $this->actingAs($this->owner)->post('/customers', customerPayload());
 
@@ -106,20 +95,6 @@ it('tracks follow-ups and the overdue queue', function () {
     $this->actingAs($this->owner)->get('/follow-ups?show=overdue')->assertOk()->assertSee('Call about fitting');
     $this->actingAs($this->owner)->patch("/follow-ups/{$task->id}", ['status' => 'done'])->assertRedirect();
     expect($task->fresh()->status)->toBe('done');
-});
-
-it('isolates customers between houses', function () {
-    [$other, $otherOwner] = makeHouse('Other');
-    $this->actingAs($otherOwner)->post('/customers', customerPayload(['first_name' => 'Zebulon']));
-    $theirs = Customer::withoutGlobalScopes()->where('tenant_id', $other->id)->first();
-    $this->flushSession();   // drop the "Zebulon added" flash message of the other user's request
-
-    $this->actingAs($this->owner)->get('/customers')->assertDontSee('Zebulon');
-    $this->actingAs($this->owner)->get("/customers/{$theirs->public_id}")->assertNotFound();
-    $this->actingAs($this->owner)->put("/customers/{$theirs->public_id}", customerPayload())->assertNotFound();
-    $this->actingAs($this->owner)->post("/customers/{$theirs->public_id}/notes", ['body' => 'x'])->assertNotFound();
-    $this->actingAs($this->owner)->getJson('/search?q=Zebulon')->assertJsonCount(0, 'results');
-    $this->actingAs($this->owner)->get('/customers/export')->assertOk()->assertDontSee('Zebulon');
 });
 
 it('blocks roles without customer access', function () {

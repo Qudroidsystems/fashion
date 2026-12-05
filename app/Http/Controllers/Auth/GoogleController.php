@@ -98,9 +98,13 @@ class GoogleController extends Controller
         $intended = $request->session()->pull('url.intended');
         $target = $intended && rtrim($intended, '/') !== rtrim(url('/'), '/') ? $intended : route('dashboard');
 
-        return $hasHouse || $user->is_platform_admin
-            ? redirect()->to($target)
-            : redirect()->route('onboarding.show')->with('success', $created ? 'Welcome! One more step: tell us about your fashion house.' : null);
+        if (! $hasHouse) {
+            Auth::logout();
+
+            return $this->fail('Your account is not linked to the fashion house. Ask the owner to add you under Users.');
+        }
+
+        return redirect()->to($target);
     }
 
     protected function fail(string $message): RedirectResponse

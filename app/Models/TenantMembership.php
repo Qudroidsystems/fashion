@@ -15,13 +15,14 @@ class TenantMembership extends Model
 
     protected $fillable = [
         'tenant_id', 'user_id', 'branch_id', 'status', 'is_owner', 'job_title',
-        'staff_number', 'invited_at', 'joined_at', 'invited_by',
+        'staff_number', 'invited_at', 'joined_at', 'invited_by', 'notification_prefs',
     ];
 
     protected $casts = [
         'is_owner'   => 'boolean',
         'invited_at' => 'datetime',
         'joined_at'  => 'datetime',
+        'notification_prefs' => 'array',
     ];
 
     public function user(): BelongsTo

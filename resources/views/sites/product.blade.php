@@ -147,6 +147,42 @@
                                     @endunless
                                 </form>
 
+                                {{-- Sold-out size: "tell me when it's back" (shown by the script below for whichever size is chosen) --}}
+                                @if($shopOpen)
+                                <form method="POST" action="{{ $base }}/product/{{ $product->slug }}/notify-me" class="store-notify js-notify mt-3 p-3 rounded" style="background:var(--bg-2, #f6f6f6){{ $fStock !== null && $fStock <= 0 ? '' : ';display:none' }}">
+                                    @csrf
+                                    <input type="hidden" name="variant_id" value="{{ $f->id }}" class="js-notify-variant">
+                                    <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true">
+                                    <p class="text-title fw-6 mb-1">This size is sold out</p>
+                                    <p class="text-caption-1 mb-2">Leave your e-mail and we’ll tell you as soon as it’s back.</p>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <input type="email" name="email" required maxlength="160" placeholder="Your e-mail" value="{{ old('email', $account?->email) }}" class="flex-grow-1" style="min-width:200px" aria-label="Your e-mail">
+                                        <button class="tf-btn btn-fill"><span class="text">Tell me</span></button>
+                                    </div>
+                                    @error('email')<p class="text-caption-1 text-critical mt-1">{{ $message }}</p>@enderror
+                                </form>
+                                <script>
+                                (function () {
+                                    var root = document.querySelector('.js-product'), box = document.querySelector('.js-notify');
+                                    if (!root || !box) return;
+                                    var variants = []; try { variants = JSON.parse(root.dataset.variants || '[]'); } catch (e) {}
+                                    var idInput = document.querySelector('.js-variant-id'), target = box.querySelector('.js-notify-variant');
+                                    function sync() {
+                                        var id = idInput ? parseInt(idInput.value, 10) : NaN;
+                                        var v = variants.find(function (x) { return x.id === id; });
+                                        var out = v && v.stock !== null && v.stock <= 0;
+                                        if (v) target.value = v.id;
+                                        box.style.display = out ? '' : 'none';
+                                    }
+                                    // The variant picker changes the hidden id and the stock line; follow both.
+                                    var stockLine = document.querySelector('.js-stock');
+                                    if (stockLine && window.MutationObserver) new MutationObserver(sync).observe(stockLine, { childList: true, subtree: true, characterData: true });
+                                    document.addEventListener('change', function (e) { if (e.target.name === '_size' || e.target.name === '_colour') setTimeout(sync, 0); });
+                                    document.addEventListener('click', function (e) { if (e.target.closest('.js-size, .js-colour')) setTimeout(sync, 50); });
+                                })();
+                                </script>
+                                @endif
+
                                 <div class="tf-product-info-help">
                                     <div class="tf-product-info-extra-link">
                                         @if(! empty($shop['policies']['shipping']))<a href="{{ $base }}/pages/shipping" class="tf-product-extra-icon"><div class="icon"><i class="icon-shipping"></i></div><p class="text-caption-1">Delivery</p></a>@endif

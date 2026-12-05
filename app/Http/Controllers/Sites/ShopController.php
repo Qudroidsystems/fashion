@@ -66,6 +66,37 @@ class ShopController extends StorefrontController
         });
     }
 
+    /** "Tell me when it's back" on a sold-out size / colour. */
+    public function notifyMe(Request $request, string $site, string $slug): Response
+    {
+        return $this->house($request, $site, function (Tenant $t) use ($request, $slug) {
+            $product = Product::inCatalogue()->where('slug', $slug)->firstOrFail();
+            $data = $request->validate([
+                'variant_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('product_variants', 'id')->where('product_id', $product->id)],
+                'email' => 'required|email|max:160', 'name' => 'nullable|string|max:80', 'phone' => 'nullable|string|max:30', 'website' => 'nullable|max:0',
+            ], ['email.required' => 'Enter your e-mail so we can tell you.']);
+            $variant = $product->variants()->findOrFail($data['variant_id']);
+            app(\App\Services\Store\StockAlerts::class)->request($product, $variant, $data['email'], $data['name'] ?? null, $data['phone'] ?? null, $this->auth->account($t));
+            $msg = 'Thanks! We’ll e-mail you when ' . $product->name . ($variant->label !== 'Standard' ? ' (' . $variant->label . ')' : '') . ' is back.';
+            if ($request->wantsJson()) {
+                return response()->json(['ok' => true, 'message' => $msg]);
+            }
+
+            return redirect()->to($this->base($request, $t) . '/product/' . $product->slug)->with('toast', $msg);
+        }, true);
+    }
+
+    /** The link in a back-in-stock e-mail: stop every waiting alert for that e-mail at this shop. */
+    public function stopAlerts(Request $request, string $site, string $token): Response
+    {
+        return $this->house($request, $site, function (Tenant $t) use ($request, $token) {
+            $alert = \App\Models\StockAlert::where('token', $token)->firstOrFail();
+            \App\Models\StockAlert::where('email', $alert->email)->where('status', 'waiting')->update(['status' => 'cancelled']);
+
+            return redirect()->to($this->base($request, $t) . '/shop')->with('toast', 'Done — we won’t send you any more back-in-stock e-mails.');
+        });
+    }
+
     public function wishlist(Request $request, string $site): Response
     {
         return $this->house($request, $site, function (Tenant $t) use ($request) {

@@ -280,7 +280,6 @@ it('enforces inventory permissions and keeps stock inside its house', function (
     receive($this, $this->lace, 5, 4000);
     $cashier = addStaff($this->house, 'Cashier');
     $tailor = addStaff($this->house, 'Tailor');
-    [, $otherOwner] = makeHouse('Other');
 
     // Cashiers see availability (SRS §9) but cannot change stock.
     $this->actingAs($cashier)->get('/inventory')->assertOk()->assertDontSee('Stock value');
@@ -288,8 +287,6 @@ it('enforces inventory permissions and keeps stock inside its house', function (
     $this->actingAs($cashier)->get('/stock-adjustments/create?kind=wastage')->assertForbidden();
     $this->actingAs($cashier)->get('/material-issues/create')->assertForbidden();
     $this->actingAs($tailor)->get('/purchase-orders/create')->assertForbidden();
-    $this->actingAs($otherOwner)->get("/inventory/items/{$this->lace->public_id}")->assertNotFound();
-    $this->actingAs($otherOwner)->get('/inventory')->assertOk()->assertDontSee('French lace');
 });
 
 it('exposes inventory over the API, with idempotent material issues', function () {
